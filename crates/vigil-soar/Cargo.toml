@@ -1,0 +1,6 @@
+[package]
+name = "vigil-soar"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]

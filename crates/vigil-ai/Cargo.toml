@@ -1,0 +1,6 @@
+[package]
+name = "vigil-ai"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]

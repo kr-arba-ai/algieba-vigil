@@ -1,0 +1,6 @@
+[package]
+name = "vigil-server"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]

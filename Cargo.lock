@@ -29,3 +29,7 @@ version = "0.1.0"
 [[package]]
 name = "vigil-store"
 version = "0.1.0"
+
+[[package]]
+name = "vigil-vuln"
+version = "0.1.0"

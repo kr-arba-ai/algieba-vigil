@@ -38,6 +38,7 @@ const groups: { label: string; items: Item[] }[] = [
       { to: "/ai-schedule", label: "AI 감시 스케줄링", optional: true },
       { to: "/aegis", label: "Aegis 룰·플레이북", optional: true },
       { to: "/settings", label: "모듈 설정" },
+      { to: "/account", label: "계정 설정" },
     ],
   },
 ];
@@ -139,7 +140,7 @@ function UserCard() {
       <div className="grid size-8 shrink-0 place-items-center rounded-full bg-accent-soft text-[13px] font-bold text-accent">
         {user.display_name.slice(0, 1).toUpperCase()}
       </div>
-      <Link to="/settings" className="min-w-0 flex-1 leading-tight hover:text-accent">
+      <Link to="/account" className="min-w-0 flex-1 leading-tight hover:text-accent" title="계정 설정">
         <div className="truncate text-[13px] font-semibold text-fg">{user.display_name}</div>
         <div className="truncate text-[11px] text-muted">
           {user.login} · {roleKo[user.role]}

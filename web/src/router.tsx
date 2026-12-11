@@ -5,6 +5,7 @@ import { createRootRoute, createRoute, createRouter, Outlet } from "@tanstack/re
 import type { EventStatus } from "./api/types";
 import { Layout } from "./components/Layout";
 import { type Severity, severities, statuses } from "./lib/format";
+import { AccountSettingsPage } from "./pages/AccountSettings";
 import { EventDetailPage, type EventTab, eventTabs } from "./pages/EventDetail";
 import { EventsPage } from "./pages/Events";
 import { LoginPage } from "./pages/Login";
@@ -94,6 +95,7 @@ const logsRoute = createRoute({
 });
 
 const settingsRoute = createRoute({ getParentRoute: () => appRoute, path: "/settings", component: SettingsPage });
+const accountRoute = createRoute({ getParentRoute: () => appRoute, path: "/account", component: AccountSettingsPage });
 
 const placeholderRoutes = placeholders.map((p) =>
   createRoute({ getParentRoute: () => appRoute, path: p.path, component: () => <PlaceholderPage info={p} /> }),
@@ -101,7 +103,7 @@ const placeholderRoutes = placeholders.map((p) =>
 
 const routeTree = rootRoute.addChildren([
   loginRoute,
-  appRoute.addChildren([overviewRoute, eventsRoute, eventDetailRoute, logsRoute, settingsRoute, ...placeholderRoutes]),
+  appRoute.addChildren([overviewRoute, eventsRoute, eventDetailRoute, logsRoute, settingsRoute, accountRoute, ...placeholderRoutes]),
 ]);
 
 export const router = createRouter({

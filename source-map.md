@@ -1,6 +1,6 @@
 # source-map — Algieba Vigil
 
-최종 확인: 2026-12-12 · 측정 기준: git 추적 파일 138개, 약 12063줄 (Cargo.lock, web/package-lock.json 제외)
+최종 확인: 2026-12-12 · 측정 기준: git 추적 파일 139개, 약 12082줄 (Cargo.lock, web/package-lock.json 제외)
 읽지 않는 경로: `target/`, `Cargo.lock`, `web/node_modules/`, `web/dist/`, `web/package-lock.json`
 
 ## 디렉터리
@@ -131,7 +131,8 @@
 | `pages/EventDetail.tsx` + `pages/event/*` | 상세 4탭: 개요(`TriageCard`, `NotesCard`, `AiPanel`), 알림, 로그, 이력 |
 | `pages/LogSearch.tsx` | 로그 검색(문자열·기간·호스트·소스·동작·IP·사용자) |
 | `pages/Login.tsx` | 로그인 화면 |
-| `pages/Settings.tsx` + `pages/settings/*` | 내 계정·비밀번호 변경, 계정 관리·인증 기록(관리자) |
+| `pages/Settings.tsx` | 모듈 설정: 모듈 사용 여부 |
+| `pages/AccountSettings.tsx` + `pages/settings/*` | 계정 설정(`/account`): 내 계정·비밀번호 변경(`MyAccountCard`), 계정 관리(`AccountsCard`)·인증 기록(`AuditCard`)은 관리자만 |
 | `pages/Placeholder.tsx` · `NotFound.tsx` | 준비 중 화면들, 없는 주소 |
 
 ## 라우트 (vigil-server)
@@ -173,7 +174,7 @@
 | 이벤트 묶기·위험도 | `vigil-detect/src/group.rs` |
 | 이벤트 처리(상태·담당·메모) | `vigil-server/src/triage.rs` |
 | 웹 화면 | `web/src/router.tsx` → `web/src/pages/*`; 개발은 `cd web; npm run dev` (5173 → 7514 프록시) |
-| 로그인·권한 | `vigil-server/src/auth.rs`, `vigil-store/src/auth.rs`, `web/src/components/AuthGate.tsx` |
+| 로그인·권한 | `vigil-server/src/auth.rs`, `vigil-store/src/auth.rs`, `web/src/components/AuthGate.tsx`, 화면은 `web/src/pages/AccountSettings.tsx` |
 | 화면용 API 추가 | `vigil-server/src/view.rs` → `web/src/api/client.ts`, `types.ts`, `queries.ts` |
 | 에이전트 배포 (Linux) | `deploy/build-agent.ps1` → `deploy/install-agent.ps1 ubuntu@<host>` |
 | Suricata 센서 설정 | `deploy/linux/suricata/configure.sh <iface> <home_net>` (대상 호스트에서 sudo) |

@@ -126,7 +126,10 @@ function TodoList({ events, loading, now }: { events?: EventView[]; loading: boo
         <ul>
           {todo.map((e) => (
             <li key={e.id} className="flex items-center gap-3 border-b border-line px-5 py-3 last:border-b-0">
-              <RiskChip score={e.risk_score} />
+              {/* Fixed-width columns, so titles, IDs, owners and statuses line up across rows. */}
+              <span className="flex w-[4.5rem] shrink-0 *:w-full *:justify-center">
+                <RiskChip score={e.risk_score} />
+              </span>
               <div className="min-w-0 flex-1">
                 <Link
                   to="/events/$eventId"
@@ -136,15 +139,20 @@ function TodoList({ events, loading, now }: { events?: EventView[]; loading: boo
                   {e.title}
                 </Link>
                 <div className="mt-0.5 flex items-center gap-2 text-xs text-muted">
-                  <Entity type="event" value={e.id} />
+                  {/* -mx-0.5 cancels the button padding so the ID starts under the title. */}
+                  <Entity type="event" value={e.id} className="-mx-0.5" />
                   <span>·</span>
                   <span>알림 {e.alert_count}건</span>
                   <span>·</span>
                   <span>{ago(e.last_seen, now)}</span>
                 </div>
               </div>
-              <span className="hidden text-xs text-muted sm:block">{e.owner ?? <span className="text-warning">미배정</span>}</span>
-              <StatusBadge status={e.status} />
+              <span className="hidden w-20 shrink-0 truncate text-center text-xs text-muted sm:block" title={e.owner ?? undefined}>
+                {e.owner ?? <span className="text-warning">미배정</span>}
+              </span>
+              <span className="flex w-[4.75rem] shrink-0 *:w-full *:justify-center">
+                <StatusBadge status={e.status} />
+              </span>
             </li>
           ))}
         </ul>

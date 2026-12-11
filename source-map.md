@@ -1,6 +1,6 @@
 # source-map — Algieba Vigil
 
-최종 확인: 2026-12-11 · 측정 기준: git 추적 파일 74개, 약 6116줄 (Cargo.lock 제외)
+최종 확인: 2026-12-11 · 측정 기준: git 추적 파일 78개, 약 6809줄 (Cargo.lock 제외)
 읽지 않는 경로: `target/`, `Cargo.lock`
 
 ## 디렉터리
@@ -15,7 +15,8 @@
 | `crates/vigil-server/` | 수집 서버 (axum): 수집 → 파싱 → ClickHouse 저장 → 탐지 → 이벤트 → PostgreSQL 저장 |
 | `crates/vigil-detect/` | 탐지 룰(임계치·순서)과 알림→이벤트 묶기 |
 | `crates/vigil-store/` | 저장소: 로그는 ClickHouse, 알림·이벤트는 PostgreSQL |
-| `crates/vigil-{ai,soar,vuln}/` | 아직 골격(lib.rs 12줄)만 있음 |
+| `crates/vigil-ai/` | AI 분석: Prompt 가명 처리, 이벤트 문맥, Claude Messages API 클라이언트 |
+| `crates/vigil-{soar,vuln}/` | 아직 골격(lib.rs 12줄)만 있음 |
 | `deploy/build-agent.ps1` | 이 PC에서 Linux 에이전트 크로스 빌드(zigbuild, glibc 2.31) → `dist/vigil-agent-linux-x86_64.tar.gz` |
 | `deploy/install-agent.ps1` | 패키지를 `user@host`로 scp 후 설치·재시작 (설정 파일 유지) |
 | `deploy/storage/` | 저장소 호스트용 `docker-compose.yml`(PostgreSQL 17, ClickHouse 25.8), `.env.example` |
@@ -66,9 +67,18 @@
 | `parse/suricata.rs` | Suricata eve.json: 공통 5-튜플·flow_id, alert(서명·심각도·MITRE), dns, http, tls, ssh, flow |
 | `parse/windows.rs` | Windows 이벤트 XML: 4624/4625 로그온, 4688 프로세스, 4720/4732/4740 계정, 1102 로그 삭제 |
 | `state.rs` | `AppState`: `Store` + 탐지 파이프라인(`Detector`, `EventGrouper`), `ingest()`(로그 저장 실패 시 503, 생성·알림 추가 이력), `apply_to_event()`, 시작 시 열린 이벤트 복원 |
+| `ai.rs` | `POST /api/v1/events/{id}/ai-analysis`: 문맥 → 가명 → Claude → 복원 → 이력(`AiAnalysis`), 보낸 내용·대응표 반환. 키 없으면 503 |
 | `triage.rs` | 이벤트 처리: `patch_event`(상태·담당자·판정, 종료엔 판정 필수), `add_note`, 변경마다 이력 기록 |
 | `view.rs` | `stats/logs/alerts/events/event/page`, `EventView`(위험도 라벨 "40 중간", 출발지/목적지 IP 구분), `event_detail()`(알림·이력 포함), DB 오류 시 503 |
-| `page.html` | 확인용 화면(카드·이벤트·알림·호스트·로그+필터, 이벤트 상세·처리 패널), `include_str!` |
+| `page.html` | 확인용 화면(카드·이벤트·알림·호스트·로그+필터, 이벤트 상세·처리 패널, AI로 분석하기 버튼·결과·보낸 내용), `include_str!` |
+
+### vigil-ai/src
+| 파일 | 용도 · 핵심 심볼 |
+|---|---|
+| `lib.rs` | 흐름 설명 (문맥 → 가명 처리 → Claude → 복원) |
+| `redact.rs` | Prompt 모듈 `Pseudonymizer`(`Redactor`): IP/계정/호스트 → `IP_n`/`USER_n`/`HOST_n`, 본문 속 IP 자동 탐지, 토큰 단위 치환, `restore()` |
+| `context.rs` | `build()`: 이벤트·알림·로그 샘플(최대 40건) → JSON 문맥 + 가명 대상 목록 `EventContext` |
+| `claude.rs` | `ClaudeAnalyzer`(`Analyzer`): raw HTTP `POST /v1/messages`, 구조화 출력(JSON schema), 거절·길이 초과 처리, `ClaudeConfig::from_env()`(`ANTHROPIC_API_KEY`, `VIGIL_AI_MODEL`) |
 
 ### vigil-detect/src
 | 파일 | 용도 · 핵심 심볼 |
@@ -82,7 +92,7 @@
 | 파일 | 용도 · 핵심 심볼 |
 |---|---|
 | `src/lib.rs` | `Store::connect()`(마이그레이션·DDL 적용), `StoreConfig`, `StoreError` |
-| `src/logs.rs` | ClickHouse `logs`: `insert_logs()`, `logs(LogFilter)`, `log_stats()` |
+| `src/logs.rs` | ClickHouse `logs`: `insert_logs()`, `logs(LogFilter)`, `logs_by_ids()`, `log_stats()` |
 | `src/meta.rs` | PostgreSQL: `save_event/save_alert`(업서트), `update_event()`, `add_activity/activities`, `alerts/events/event`, `recent_open_events()`, `meta_counts()` |
 | `schema/clickhouse.sql` | `logs` 테이블 (MergeTree, 일 파티션, TTL) |
 | `migrations/0001_alerts_events.sql` | `events`, `alerts` 테이블 (sqlx 마이그레이션) |

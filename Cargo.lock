@@ -2501,6 +2501,14 @@ dependencies = [
 [[package]]
 name = "vigil-ai"
 version = "0.1.0"
+dependencies = [
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "vigil-common",
+]
 
 [[package]]
 name = "vigil-common"
@@ -2535,6 +2543,7 @@ dependencies = [
  "tokio",
  "tracing",
  "tracing-subscriber",
+ "vigil-ai",
  "vigil-common",
  "vigil-detect",
  "vigil-store",

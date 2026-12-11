@@ -4,6 +4,7 @@ use clickhouse::Row;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 use vigil_common::Timestamp;
+use vigil_common::ids::LogId;
 use vigil_common::log::{LogRecord, Outcome};
 
 use crate::{Result, Store, StoreError};
@@ -120,6 +121,22 @@ impl Store {
             q = q.bind(b);
         }
         let rows = q.bind(limit as u64).fetch_all::<DocRow>().await?;
+        rows.iter().map(|r| serde_json::from_str(&r.doc).map_err(StoreError::from)).collect()
+    }
+
+    /// Logs with these ids, newest first (alert evidence).
+    pub async fn logs_by_ids(&self, ids: &[LogId], limit: usize) -> Result<Vec<LogRecord>> {
+        if ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let ids: Vec<String> = ids.iter().map(|i| i.to_string()).collect();
+        let rows = self
+            .ch
+            .query("SELECT doc FROM logs WHERE has(?, toString(id)) ORDER BY ts DESC LIMIT ?")
+            .bind(ids)
+            .bind(limit as u64)
+            .fetch_all::<DocRow>()
+            .await?;
         rows.iter().map(|r| serde_json::from_str(&r.doc).map_err(StoreError::from)).collect()
     }
 

@@ -16,7 +16,7 @@ use vigil_common::alert::Alert;
 use vigil_common::event::{ActivityKind, Event, EventActivity};
 use vigil_common::ids::EventId;
 use vigil_common::log::LogRecord;
-use vigil_common::module::Detector;
+use vigil_common::module::{Analyzer, Detector};
 use vigil_common::raw::RawLog;
 use vigil_detect::group::EventGrouper;
 use vigil_detect::bruteforce::{self, BruteForce};
@@ -31,6 +31,8 @@ pub const GROUP_WINDOW_SECS: u64 = 30 * 60;
 #[derive(Clone)]
 pub struct AppState {
     pub store: Store,
+    /// `None` when no API key is configured; the AI button then says so.
+    pub ai: Option<Arc<dyn Analyzer>>,
     pipeline: Arc<Mutex<Pipeline>>,
     batches: Arc<AtomicU64>,
 }
@@ -51,13 +53,14 @@ struct Changes {
 
 impl AppState {
     /// Connects detection to the store and restores open events.
-    pub async fn new(store: Store) -> Result<Self, StoreError> {
+    pub async fn new(store: Store, ai: Option<Arc<dyn Analyzer>>) -> Result<Self, StoreError> {
         let mut grouper = EventGrouper::new(GROUP_WINDOW_SECS);
         let (recent, max_id) = store.recent_open_events(GROUP_WINDOW_SECS).await?;
         info!(open_events = recent.len(), max_event_id = max_id, "restored event grouping");
         grouper.restore(recent, max_id);
         Ok(Self {
             store,
+            ai,
             pipeline: Arc::new(Mutex::new(Pipeline {
                 detectors: vec![
                     Box::new(BruteForce::with_defaults(bruteforce::SSH)),

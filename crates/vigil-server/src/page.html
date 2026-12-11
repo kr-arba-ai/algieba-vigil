@@ -23,6 +23,9 @@ a.f{color:#0969da;cursor:pointer;text-decoration:none}
 #detail button{font-size:13px;padding:3px 10px}
 .hist{font-size:13px;margin:6px 0 0;padding-left:18px}.hist li{margin:2px 0}
 .err{color:#cf222e;margin-left:8px}
+.ai{border:1px solid #d0d7de;border-radius:6px;background:#fff;padding:8px 12px;margin-top:6px;font-size:13px}
+.ai ol{margin:4px 0;padding-left:20px}.ai pre{max-height:240px;overflow:auto;background:#f6f8fa;padding:8px;font-size:12px}
+.v-malicious{color:#cf222e;font-weight:700}.v-suspicious{color:#9a6700;font-weight:700}.v-benign{color:#1a7f37;font-weight:700}
 </style></head><body>
 <h1>Algieba Vigil · 서버 (dev)</h1>
 <div class="cards">
@@ -62,6 +65,8 @@ const evt=id=>'EVT-'+String(id).padStart(4,'0');
 const res={true_positive:'정탐',false_positive:'오탐',benign:'정상 활동',duplicate:'중복'};
 const act={created:'생성',alert_added:'알림 추가',status_changed:'상태',assigned:'담당',note:'메모',playbook_step:'플레이북',ai_analysis:'AI 분석',closed:'종료'};
 let openEvt=null;
+const aiByEvt={};
+const verdictKo={malicious:'악성',suspicious:'의심',benign:'정상'};
 const opts=(m,cur)=>Object.entries(m).map(([k,v])=>`<option value="${k}"${k===cur?' selected':''}>${v}</option>`).join('');
 async function showEvent(id){
  openEvt=id;const d=await j('/api/v1/events/'+id);
@@ -73,10 +78,28 @@ async function showEvent(id){
   담당자 <input id="d_owner" size="12" value="${esc(d.owner||'')}">
   <button onclick="saveEvent()">저장</button><span id="d_err" class="err"></span></div>
  <div class="row"><textarea id="d_note" placeholder="메모"></textarea> <button onclick="addNote()">메모 추가</button></div>
+ <div class="row"><button id="d_aibtn" onclick="runAi()">AI로 분석하기</button> <span class="muted">IP·계정·호스트명은 가명(IP_1, USER_1…)으로 바꿔 보냅니다</span><span id="d_aierr" class="err"></span>${aiView(aiByEvt[d.id])}</div>
  <div class="row"><b>알림 ${d.alerts.length}건</b>: ${d.alerts.map(a=>`${esc(a.rule.title)} <span class="lvl-${a.rule.level}">${a.rule.level}</span> (로그 ${a.log_ids.length})`).join(' · ')}</div>
  <div class="row"><b>이력</b><ul class="hist">${d.activities.map(a=>`<li>${t(a.at)} · <b>${act[a.kind]||a.kind}</b> · ${esc(a.message)} <span class="muted">(${esc(a.actor)})</span></li>`).join('')}</ul></div>`;
 }
 function closeEvent(){openEvt=null;detail.style.display='none'}
+function aiView(a){
+ if(!a)return '';const r=a.result;
+ return `<div class="ai"><div><span class="v-${r.verdict}">${verdictKo[r.verdict]||'판정 없음'}</span> · ${esc(r.summary)}</div>
+ ${r.techniques.length?`<div class="muted">ATT&amp;CK: ${r.techniques.map(esc).join(', ')}</div>`:''}
+ ${r.next_steps.length?`<div><b>다음 조치</b><ol>${r.next_steps.map(x=>`<li>${esc(x)}</li>`).join('')}</ol></div>`:''}
+ <div class="muted">${esc(r.model)} · 입력 ${r.input_tokens} / 출력 ${r.output_tokens} 토큰 · 로그 ${a.log_count}건 · 가명 ${a.mappings.length}개</div>
+ <details><summary>AI에 보낸 내용 (가명 처리됨)</summary><pre>${esc(a.sent_context)}</pre>
+ <div class="muted">${a.mappings.map(([o,p])=>`${esc(p)} = ${esc(o)}`).join(' · ')} (이 대응표는 서버에만 있습니다)</div></details></div>`;
+}
+async function runAi(){
+ const id=openEvt;d_aibtn.disabled=true;d_aibtn.textContent='분석 중…';d_aierr.textContent='';
+ try{
+  const r=await fetch(`/api/v1/events/${id}/ai-analysis`,{method:'POST',headers:{'content-type':'application/json'},body:'{}'});
+  if(!r.ok){d_aierr.textContent=await r.text();return}
+  aiByEvt[id]=await r.json();if(openEvt===id)await showEvent(id);
+ }finally{if(window.d_aibtn){d_aibtn.disabled=false;d_aibtn.textContent='AI로 분석하기'}}
+}
 async function send(url,method,body){
  const r=await fetch(url,{method,headers:{'content-type':'application/json'},body:JSON.stringify(body)});
  if(!r.ok){d_err.textContent=await r.text();return false}

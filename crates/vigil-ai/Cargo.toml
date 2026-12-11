@@ -3,4 +3,14 @@ name = "vigil-ai"
 version.workspace = true
 edition.workspace = true
 
+description = "AI analysis: Prompt pseudonymization, event context, Claude client"
+
 [dependencies]
+vigil-common = { path = "../vigil-common" }
+serde.workspace = true
+serde_json.workspace = true
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls"] }
+tracing = "0.1.44"
+
+[dev-dependencies]
+tokio = { version = "1.54.1", features = ["rt", "macros"] }

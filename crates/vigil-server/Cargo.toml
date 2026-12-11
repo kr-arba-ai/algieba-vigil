@@ -7,6 +7,7 @@ description = "Central server: ingest API, REST API, pipeline wiring"
 
 [dependencies]
 vigil-common = { path = "../vigil-common" }
+vigil-ai = { path = "../vigil-ai" }
 jiff.workspace = true
 serde.workspace = true
 serde_json.workspace = true

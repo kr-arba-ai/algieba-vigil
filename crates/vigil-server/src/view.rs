@@ -1,5 +1,6 @@
-//! Read endpoints: JSON for stats, logs, alerts and events, and a small
-//! auto-refreshing HTML page. Temporary until the React UI exists.
+//! Read endpoints: JSON for stats, logs (ClickHouse), alerts and events
+//! (PostgreSQL), and a small auto-refreshing HTML page. Temporary until the
+//! React UI exists.
 //!
 //! Terms on screen: 로그 = log records, 알림 = alerts, 이벤트 = events.
 
@@ -8,12 +9,15 @@ use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::response::Html;
 use serde::{Deserialize, Serialize};
+use tracing::error;
+use vigil_common::alert::Alert;
 use vigil_common::entity::Entity;
 use vigil_common::event::Event;
 use vigil_common::ids::EventId;
 use vigil_common::log::LogRecord;
+use vigil_store::{LogFilter, SourceStats, StoreError};
 
-use crate::state::{AlertRow, AppState, LogFilter, Stats};
+use crate::state::AppState;
 
 #[derive(Deserialize)]
 pub struct LogsQuery {
@@ -69,29 +73,80 @@ pub struct EventDetail {
     alerts: Vec<AlertRow>,
 }
 
-pub async fn stats(State(state): State<AppState>) -> Json<Stats> {
-    Json(state.stats())
+/// An alert plus the event it was grouped into.
+#[derive(Serialize)]
+pub struct AlertRow {
+    #[serde(flatten)]
+    alert: Alert,
+    event_id: EventId,
 }
 
-pub async fn logs(State(state): State<AppState>, Query(q): Query<LogsQuery>) -> Json<Vec<LogRecord>> {
+fn rows(v: Vec<(Alert, EventId)>) -> Vec<AlertRow> {
+    v.into_iter().map(|(alert, event_id)| AlertRow { alert, event_id }).collect()
+}
+
+#[derive(Serialize)]
+pub struct Stats {
+    total_logs: u64,
+    /// Logs a parser recognized (have `event.action`).
+    total_parsed: u64,
+    /// Batches accepted since this server process started.
+    total_batches: u64,
+    total_alerts: u64,
+    total_events: u64,
+    open_events: u64,
+    sources: Vec<SourceStats>,
+}
+
+type ApiResult<T> = Result<Json<T>, (StatusCode, String)>;
+
+fn unavailable(e: StoreError) -> (StatusCode, String) {
+    error!(error = %e, "storage query failed");
+    (StatusCode::SERVICE_UNAVAILABLE, format!("storage: {e}"))
+}
+
+pub async fn stats(State(state): State<AppState>) -> ApiResult<Stats> {
+    let logs = state.store.log_stats().await.map_err(unavailable)?;
+    let meta = state.store.meta_counts().await.map_err(unavailable)?;
+    Ok(Json(Stats {
+        total_logs: logs.total,
+        total_parsed: logs.parsed,
+        total_batches: state.batches(),
+        total_alerts: meta.alerts,
+        total_events: meta.events,
+        open_events: meta.open_events,
+        sources: logs.sources,
+    }))
+}
+
+pub async fn logs(State(state): State<AppState>, Query(q): Query<LogsQuery>) -> ApiResult<Vec<LogRecord>> {
     let nonempty = |s: Option<String>| s.filter(|v| !v.trim().is_empty()).map(|v| v.trim().to_owned());
     let filter = LogFilter { action: nonempty(q.action), source_ip: nonempty(q.source_ip), host: nonempty(q.host) };
-    Json(state.recent(q.limit.unwrap_or(100).min(1_000), &filter))
+    let limit = q.limit.unwrap_or(100).min(1_000);
+    Ok(Json(state.store.logs(&filter, limit).await.map_err(unavailable)?))
 }
 
-pub async fn alerts(State(state): State<AppState>, Query(q): Query<LimitQuery>) -> Json<Vec<AlertRow>> {
-    Json(state.alerts(q.limit.unwrap_or(100).min(1_000)))
+pub async fn alerts(State(state): State<AppState>, Query(q): Query<LimitQuery>) -> ApiResult<Vec<AlertRow>> {
+    let limit = q.limit.unwrap_or(100).min(1_000);
+    Ok(Json(rows(state.store.alerts(limit).await.map_err(unavailable)?)))
 }
 
-pub async fn events(State(state): State<AppState>) -> Json<Vec<EventView>> {
-    Json(state.events().into_iter().map(EventView::from).collect())
+pub async fn events(State(state): State<AppState>, Query(q): Query<LimitQuery>) -> ApiResult<Vec<EventView>> {
+    let limit = q.limit.unwrap_or(100).min(1_000);
+    let events = state.store.events(limit).await.map_err(unavailable)?;
+    Ok(Json(events.into_iter().map(EventView::from).collect()))
 }
 
 /// Accepts `EVT-0001` or `1`.
-pub async fn event(State(state): State<AppState>, Path(id): Path<String>) -> Result<Json<EventDetail>, StatusCode> {
-    let id: EventId = id.parse().map_err(|_| StatusCode::BAD_REQUEST)?;
-    let (event, alerts) = state.event(id).ok_or(StatusCode::NOT_FOUND)?;
-    Ok(Json(EventDetail { event: event.into(), alerts }))
+pub async fn event(State(state): State<AppState>, Path(id): Path<String>) -> ApiResult<EventDetail> {
+    let id: EventId = id.parse().map_err(|_| (StatusCode::BAD_REQUEST, format!("bad event id `{id}`")))?;
+    let (event, alerts) = state
+        .store
+        .event(id)
+        .await
+        .map_err(unavailable)?
+        .ok_or((StatusCode::NOT_FOUND, format!("{id} not found")))?;
+    Ok(Json(EventDetail { event: event.into(), alerts: rows(alerts) }))
 }
 
 pub async fn page() -> Html<&'static str> {

@@ -1,10 +1,15 @@
 //! vigil-server: receives logs from agents, normalizes them, runs detection
 //! and groups alerts into events.
 //!
-//! Phase 1 (dev): plain HTTP, everything kept in memory only. Storage
-//! (ClickHouse, Postgres) and mTLS come later.
+//! Dev phase: plain HTTP (mTLS later). Logs go to ClickHouse, alerts and
+//! events to PostgreSQL.
 //!
-//! Usage: `vigil-server` — listens on `VIGIL_LISTEN` (default `0.0.0.0:7514`).
+//! Environment:
+//! - `VIGIL_LISTEN` (default `0.0.0.0:7514`)
+//! - `VIGIL_PG_URL` (`postgres://user:pass@host:5432/vigil`)
+//! - `VIGIL_CH_URL` (`http://host:8123`), `VIGIL_CH_USER` (default `vigil`),
+//!   `VIGIL_CH_PASSWORD`, `VIGIL_CH_DATABASE` (default `vigil`)
+//! - `VIGIL_LOG_RETENTION_DAYS` (default 30)
 
 mod ingest;
 mod parse;
@@ -18,6 +23,8 @@ use axum::Router;
 use axum::extract::DefaultBodyLimit;
 use axum::routing::{get, post};
 use tracing::info;
+
+use vigil_store::{Store, StoreConfig};
 
 use crate::state::AppState;
 
@@ -37,11 +44,12 @@ async fn main() -> Result<()> {
         .parse()
         .context("VIGIL_LISTEN must be host:port")?;
 
-    let app = router(AppState::new(5_000));
+    let store = Store::connect(&store_config()?).await.context("connecting storage")?;
+    let app = router(AppState::new(store).await.context("restoring detection state")?);
     let listener = tokio::net::TcpListener::bind(listen)
         .await
         .with_context(|| format!("binding {listen}"))?;
-    info!(%listen, "vigil-server listening (dev mode: plain HTTP, memory only)");
+    info!(%listen, "vigil-server listening (dev mode: plain HTTP)");
     axum::serve(listener, app)
         .with_graceful_shutdown(async {
             let _ = tokio::signal::ctrl_c().await;
@@ -49,6 +57,19 @@ async fn main() -> Result<()> {
         })
         .await?;
     Ok(())
+}
+
+fn store_config() -> Result<StoreConfig> {
+    let var = |k: &str| std::env::var(k).with_context(|| format!("{k} is not set"));
+    let or = |k: &str, d: &str| std::env::var(k).unwrap_or_else(|_| d.to_owned());
+    Ok(StoreConfig {
+        postgres_url: var("VIGIL_PG_URL")?,
+        clickhouse_url: var("VIGIL_CH_URL")?,
+        clickhouse_user: or("VIGIL_CH_USER", "vigil"),
+        clickhouse_password: var("VIGIL_CH_PASSWORD")?,
+        clickhouse_database: or("VIGIL_CH_DATABASE", "vigil"),
+        log_retention_days: or("VIGIL_LOG_RETENTION_DAYS", "30").parse().context("VIGIL_LOG_RETENTION_DAYS")?,
+    })
 }
 
 fn router(state: AppState) -> Router {

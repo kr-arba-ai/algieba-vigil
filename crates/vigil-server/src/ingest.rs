@@ -10,7 +10,7 @@ use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use flate2::read::GzDecoder;
-use tracing::{debug, warn};
+use tracing::{debug, error, warn};
 use vigil_common::raw::RawLog;
 
 use crate::state::AppState;
@@ -45,7 +45,11 @@ pub async fn ingest(State(state): State<AppState>, headers: HeaderMap, body: Byt
     if let Some(first) = logs.first() {
         debug!(%agent, host = %first.hostname, dataset = first.source.dataset(), n, "batch accepted");
     }
-    state.push_batch(logs);
+    if let Err(e) = state.ingest(logs).await {
+        // Logs were not stored: 503 makes the agent keep the batch and retry.
+        error!(%agent, n, error = %e, "storing batch failed");
+        return (StatusCode::SERVICE_UNAVAILABLE, "storage unavailable").into_response();
+    }
     (StatusCode::ACCEPTED, format!("{{\"accepted\":{n}}}")).into_response()
 }
 

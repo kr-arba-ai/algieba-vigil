@@ -1,6 +1,6 @@
 # source-map — Algieba Vigil
 
-최종 확인: 2026-12-11 · 측정 기준: git 추적 파일 55개, 약 3,910줄 (Cargo.lock 제외)
+최종 확인: 2026-12-11 · 측정 기준: git 추적 파일 63개, 약 4495줄 (Cargo.lock 제외)
 읽지 않는 경로: `target/`, `Cargo.lock`
 
 ## 디렉터리
@@ -12,11 +12,15 @@
 | `docs/structure.html` | 전체 구조 그림 |
 | `crates/vigil-common/` | 공용 타입·모듈 트레이트 |
 | `crates/vigil-agent/` | 호스트 에이전트 (파일 tail → gzip NDJSON 전송) |
-| `crates/vigil-server/` | 수집 서버 (axum): 수집 → 파싱 → 탐지 → 이벤트, 메모리 보관 |
+| `crates/vigil-server/` | 수집 서버 (axum): 수집 → 파싱 → ClickHouse 저장 → 탐지 → 이벤트 → PostgreSQL 저장 |
 | `crates/vigil-detect/` | 탐지 룰(임계치·순서)과 알림→이벤트 묶기 |
-| `crates/vigil-{store,ai,soar,vuln}/` | 아직 골격(lib.rs 12줄)만 있음 |
+| `crates/vigil-store/` | 저장소: 로그는 ClickHouse, 알림·이벤트는 PostgreSQL |
+| `crates/vigil-{ai,soar,vuln}/` | 아직 골격(lib.rs 12줄)만 있음 |
 | `deploy/build-agent.ps1` | 이 PC에서 Linux 에이전트 크로스 빌드(zigbuild, glibc 2.31) → `dist/vigil-agent-linux-x86_64.tar.gz` |
 | `deploy/install-agent.ps1` | 패키지를 `user@host`로 scp 후 설치·재시작 (설정 파일 유지) |
+| `deploy/storage/` | 저장소 호스트용 `docker-compose.yml`(PostgreSQL 17, ClickHouse 25.8), `.env.example` |
+| `deploy/storage-tunnel.ps1` | PC → 저장소 SSH 터널 (15432→5432, 18123→8123) |
+| `deploy/dev-server.ps1` | 저장소 루트 `.env`(git 제외)를 읽어 서버 실행 |
 | `deploy/linux/` | 호스트에서 실행되는 설치 파일: `install.sh`, `vigil-agent.service`(systemd), `agent.toml.example` |
 
 ## 파일별
@@ -49,20 +53,29 @@
 ### vigil-server/src
 | 파일 | 용도 · 핵심 심볼 |
 |---|---|
-| `main.rs` | 진입점, `VIGIL_LISTEN`(기본 0.0.0.0:7514), `router()` |
+| `main.rs` | 진입점, `VIGIL_LISTEN`·`VIGIL_PG_URL`·`VIGIL_CH_*` 환경 변수, `router()` |
 | `ingest.rs` | `ingest()`: gzip NDJSON → `RawLog` 검증, 4xx/2xx 규칙 |
 | `parse/mod.rs` | `normalize()`: `RawLog` → `LogRecord`, BOM 제거, 못 읽은 줄도 보관 |
 | `parse/linux_auth.rs` | auth.log: syslog 머리(RFC3339/고전), sshd 실패·성공, sudo |
-| `state.rs` | `AppState`: 배치마다 파싱→`Detector`→`EventGrouper`, 로그 링버퍼·알림·이벤트·통계, `LogFilter` |
-| `view.rs` | `stats/logs/alerts/events/event/page`, `EventView`(위험도 라벨 "40 중간") |
+| `state.rs` | `AppState`: `Store` + 탐지 파이프라인(`Detector`, `EventGrouper`), `ingest()`(로그 저장 실패 시 503), 시작 시 열린 이벤트 복원 |
+| `view.rs` | `stats/logs/alerts/events/event/page`, `EventView`(위험도 라벨 "40 중간"), DB 오류 시 503 |
 | `page.html` | 확인용 화면(카드·이벤트·알림·호스트·로그+필터), `include_str!` |
 
 ### vigil-detect/src
 | 파일 | 용도 · 핵심 심볼 |
 |---|---|
 | `ssh.rs` | `SshBruteForce`(`Detector`): 같은 IP 실패 5연결/5분 → high 알림, 창 안에서는 기존 알림 갱신; 이어진 성공 → critical "then success" |
-| `group.rs` | `EventGrouper`: 같은 `group_key` + 30분 창 → 한 이벤트(`EVT-0001`), 위험도 = 룰 심각도 + 공격 단계 |
+| `group.rs` | `EventGrouper`: 같은 `group_key` + 30분 창 → 한 이벤트(`EVT-0001`), 위험도 = 룰 심각도 + 공격 단계, `restore()`/`prune()` |
 | `lib.rs` | 모듈 선언, `secs_between()` |
+
+### vigil-store
+| 파일 | 용도 · 핵심 심볼 |
+|---|---|
+| `src/lib.rs` | `Store::connect()`(마이그레이션·DDL 적용), `StoreConfig`, `StoreError` |
+| `src/logs.rs` | ClickHouse `logs`: `insert_logs()`, `logs(LogFilter)`, `log_stats()` |
+| `src/meta.rs` | PostgreSQL: `save_event/save_alert`(업서트), `alerts/events/event`, `recent_open_events()`, `meta_counts()` |
+| `schema/clickhouse.sql` | `logs` 테이블 (MergeTree, 일 파티션, TTL) |
+| `migrations/0001_alerts_events.sql` | `events`, `alerts` 테이블 (sqlx 마이그레이션) |
 
 ## 라우트 (vigil-server)
 
@@ -84,7 +97,8 @@
 | 새 로그 소스 종류 추가 | `vigil-common/src/raw.rs` → `vigil-agent/src/config.rs` |
 | 에이전트 전송 방식 | `vigil-agent/src/shipper.rs`, `spool.rs` |
 | 수집 API 변경 | `vigil-server/src/ingest.rs`, `main.rs` |
-| 저장소 연결 | `vigil-store/src/lib.rs`, `vigil-server/src/state.rs` 대체 |
+| 저장소 스키마·쿼리 | `vigil-store/schema/`, `migrations/`, `src/logs.rs`, `src/meta.rs` |
+| 개발 서버 실행 | `deploy/storage-tunnel.ps1` → `deploy/dev-server.ps1` |
 | 탐지 룰 | `vigil-detect/src/ssh.rs` (예시), `vigil-server/src/state.rs`의 `detectors` 등록 |
 | 새 로그 형식 파싱 | `vigil-server/src/parse/mod.rs` → 소스별 파일 |
 | 이벤트 묶기·위험도 | `vigil-detect/src/group.rs` |

@@ -17,12 +17,13 @@ a.f{color:#0969da;cursor:pointer;text-decoration:none}
 .filters input,.filters select{font-size:13px;padding:3px 6px;margin-right:8px}
 .muted{color:#656d76}
 </style></head><body>
-<h1>Algieba Vigil · 서버 (dev, 메모리 전용)</h1>
+<h1>Algieba Vigil · 서버 (dev)</h1>
 <div class="cards">
  <div class="card">로그<b id="c_logs">-</b></div>
  <div class="card">파싱됨<b id="c_parsed">-</b></div>
  <div class="card">알림<b id="c_alerts">-</b></div>
  <div class="card">이벤트 (열림)<b id="c_events">-</b></div>
+ <div class="card">배치 (이번 실행)<b id="c_batches">-</b></div>
  <div class="card">갱신<b id="c_ts">-</b></div>
 </div>
 
@@ -55,7 +56,7 @@ async function j(u){return (await fetch(u)).json()}
 async function tick(){
  try{
   const s=await j('/api/v1/stats');
-  c_logs.textContent=s.total_logs;c_parsed.textContent=s.total_parsed;c_alerts.textContent=s.total_alerts;
+  c_logs.textContent=s.total_logs;c_batches.textContent=s.total_batches;c_parsed.textContent=s.total_parsed;c_alerts.textContent=s.total_alerts;
   c_events.textContent=`${s.total_events} (${s.open_events})`;c_ts.textContent=new Date().toLocaleTimeString();
   src.innerHTML=s.sources.map(x=>`<tr><td>${esc(x.hostname)}</td><td>${x.dataset}</td><td>${x.count}</td><td>${t(x.last_seen)}</td><td class="muted">${esc(x.agent_id)}</td></tr>`).join('');
   const ev=await j('/api/v1/events');

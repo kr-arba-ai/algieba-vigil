@@ -3,4 +3,15 @@ name = "vigil-store"
 version.workspace = true
 edition.workspace = true
 
+description = "Storage: normalized logs in ClickHouse, alerts and events in PostgreSQL"
+
 [dependencies]
+vigil-common = { path = "../vigil-common" }
+jiff.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+uuid.workspace = true
+clickhouse = { version = "0.15", features = ["uuid"] }
+sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "postgres", "json", "uuid", "macros", "migrate"] }
+tracing = "0.1.44"

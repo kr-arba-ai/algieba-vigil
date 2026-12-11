@@ -26,6 +26,7 @@ use vigil_detect::suricata::SuricataAlerts;
 use vigil_store::{Store, StoreError};
 
 use crate::parse;
+use crate::soar::{NewAlert, Soar};
 
 /// Default for `detect.group_window_secs` in vigil.toml.
 pub const GROUP_WINDOW_SECS: u64 = 30 * 60;
@@ -39,6 +40,8 @@ pub struct AppState {
     pub lockout: crate::auth::Lockout,
     /// Aegis: loaded Sigma rules and the on/off switch for every rule.
     pub rules: Rules,
+    /// SOAR: playbooks and protected addresses.
+    pub soar: Soar,
     pipeline: Arc<Mutex<Pipeline>>,
     batches: Arc<AtomicU64>,
 }
@@ -55,11 +58,13 @@ struct Changes {
     alerts: Vec<(Alert, EventId)>,
     /// History lines: event created, alert added.
     activities: Vec<EventActivity>,
+    /// Alerts seen for the first time, for SOAR playbooks.
+    new_alerts: Vec<NewAlert>,
 }
 
 impl AppState {
     /// Connects detection to the store and restores open events.
-    pub async fn new(store: Store, ai: Option<Arc<dyn Analyzer>>, rules: Rules) -> Result<Self, StoreError> {
+    pub async fn new(store: Store, ai: Option<Arc<dyn Analyzer>>, rules: Rules, soar: Soar) -> Result<Self, StoreError> {
         rules.switch.replace_disabled(store.disabled_rules().await?);
         let mut grouper = EventGrouper::new(GROUP_WINDOW_SECS);
         let (recent, max_id) = store.recent_open_events(GROUP_WINDOW_SECS).await?;
@@ -70,6 +75,7 @@ impl AppState {
             ai,
             lockout: Default::default(),
             rules: rules.clone(),
+            soar,
             pipeline: Arc::new(Mutex::new(Pipeline {
                 detectors: vec![
                     Box::new(BruteForce::with_defaults(bruteforce::SSH)),
@@ -111,6 +117,7 @@ impl AppState {
                 error!(event = %a.event_id, error = %e, "saving activity failed");
             }
         }
+        crate::soar::on_new_alerts(self, &changes.new_alerts, now).await;
         Ok(())
     }
 
@@ -130,7 +137,7 @@ impl AppState {
     fn detect(&self, records: &[LogRecord], now: Timestamp) -> Changes {
         let mut p = self.pipeline.lock().expect("pipeline lock poisoned");
         let p = &mut *p;
-        let mut changes = Changes { events: BTreeMap::new(), alerts: Vec::new(), activities: Vec::new() };
+        let mut changes = Changes { events: BTreeMap::new(), alerts: Vec::new(), activities: Vec::new(), new_alerts: Vec::new() };
         for rec in records {
             for det in p.detectors.iter_mut() {
                 for alert in det.observe(rec) {
@@ -151,6 +158,12 @@ impl AppState {
                             actor: "system".into(),
                             kind,
                             message,
+                        });
+                        changes.new_alerts.push(NewAlert {
+                            alert: alert.clone(),
+                            event_id: event.id,
+                            agent_id: rec.agent.id,
+                            hostname: rec.host.name.clone(),
                         });
                     }
                     let key = p.grouper.group_key(event.id).unwrap_or_default().to_owned();

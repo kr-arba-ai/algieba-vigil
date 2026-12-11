@@ -14,13 +14,6 @@ export interface PlaceholderInfo {
 
 export const placeholders: PlaceholderInfo[] = [
   {
-    path: "/soar",
-    title: "SOAR 승인·실행",
-    optional: true,
-    question: "지금 승인을 기다리는 대응 조치는 무엇인가?",
-    points: ["플레이북이 제안한 차단·격리 단계를 승인하거나 거절", "실행 결과와 되돌리기 기록", "에이전트로 보낸 명령의 상태"],
-  },
-  {
     path: "/hunting",
     title: "Scout 헌팅 리포트",
     optional: true,

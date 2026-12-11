@@ -8,8 +8,10 @@
 //! the config file.
 
 mod config;
+mod firewall;
 mod heartbeat;
 mod host;
+mod respond;
 #[cfg(windows)]
 mod service;
 mod shipper;
@@ -99,6 +101,12 @@ pub async fn run(config_path: PathBuf, shutdown: impl std::future::Future<Output
     let shipper = Shipper::new(&cfg, agent_id)?;
     let shipping = tokio::spawn(shipper.run(rx));
     let beating = tokio::spawn(heartbeat::run(heartbeat::Beat::new(&cfg, agent_id, &hostname)?, stop_rx.clone()));
+    let responding = if cfg.response.enabled {
+        info!(never_block = ?cfg.response.never_block, "response commands on (IP block/unblock after approval)");
+        Some(tokio::spawn(respond::run(respond::Responder::new(&cfg, agent_id).await?, stop_rx.clone())))
+    } else {
+        None
+    };
 
     shutdown.await;
     info!("shutting down, flushing pending lines");
@@ -107,6 +115,9 @@ pub async fn run(config_path: PathBuf, shutdown: impl std::future::Future<Output
         let _ = t.await;
     }
     let _ = beating.await;
+    if let Some(r) = responding {
+        let _ = r.await;
+    }
     if tokio::time::timeout(Duration::from_secs(15), shipping).await.is_err() {
         warn!("shipper did not finish in 15s; unsent lines stay in memory only if not spooled");
     }

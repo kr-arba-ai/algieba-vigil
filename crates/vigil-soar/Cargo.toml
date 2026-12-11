@@ -3,4 +3,10 @@ name = "vigil-soar"
 version.workspace = true
 edition.workspace = true
 
+description = "SOAR: playbooks that turn alerts into proposed response actions, and the guard that keeps them away from protected addresses"
+
 [dependencies]
+vigil-common = { path = "../vigil-common" }
+serde.workspace = true
+serde_json.workspace = true
+yaml_serde = "0.10"

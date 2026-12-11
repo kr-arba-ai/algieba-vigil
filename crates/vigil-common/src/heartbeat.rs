@@ -28,4 +28,8 @@ pub struct Heartbeat {
     pub datasets: Vec<String>,
     /// Batches waiting in the local spool (server was unreachable).
     pub spool_pending: u64,
+    /// `[response] enabled` in agent.toml: this agent polls for and runs
+    /// response commands. Older agents omit it (= false).
+    #[serde(default)]
+    pub response: bool,
 }

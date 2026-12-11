@@ -16,6 +16,8 @@ pub struct AgentRecord {
     pub os: String,
     pub datasets: Vec<String>,
     pub spool_pending: u64,
+    /// Runs SOAR response commands (`[response] enabled`).
+    pub response: bool,
     pub started_at: Timestamp,
     pub first_seen: Timestamp,
     pub last_heartbeat: Timestamp,
@@ -24,12 +26,13 @@ pub struct AgentRecord {
 impl Store {
     pub async fn record_heartbeat(&self, hb: &Heartbeat, at: Timestamp) -> Result<()> {
         sqlx::query(
-            "INSERT INTO agents (agent_id, hostname, version, os, datasets, spool_pending, started_at, first_seen, last_heartbeat)
-             VALUES ($1, $2, $3, $4, $5, $6, $7::timestamptz, $8::timestamptz, $8::timestamptz)
+            "INSERT INTO agents (agent_id, hostname, version, os, datasets, spool_pending, started_at, first_seen, last_heartbeat, response)
+             VALUES ($1, $2, $3, $4, $5, $6, $7::timestamptz, $8::timestamptz, $8::timestamptz, $9)
              ON CONFLICT (agent_id) DO UPDATE SET
                hostname = EXCLUDED.hostname, version = EXCLUDED.version, os = EXCLUDED.os,
                datasets = EXCLUDED.datasets, spool_pending = EXCLUDED.spool_pending,
-               started_at = EXCLUDED.started_at, last_heartbeat = EXCLUDED.last_heartbeat",
+               started_at = EXCLUDED.started_at, last_heartbeat = EXCLUDED.last_heartbeat,
+               response = EXCLUDED.response",
         )
         .bind(hb.agent_id.0)
         .bind(&hb.hostname)
@@ -39,6 +42,7 @@ impl Store {
         .bind(hb.spool_pending as i64)
         .bind(ts_text(hb.started_at))
         .bind(ts_text(at))
+        .bind(hb.response)
         .execute(&self.pg)
         .await?;
         Ok(())
@@ -47,7 +51,7 @@ impl Store {
     /// All agents that ever sent a heartbeat, by host name.
     pub async fn agents(&self) -> Result<Vec<AgentRecord>> {
         let rows = sqlx::query(
-            "SELECT agent_id::text AS agent_id, hostname, version, os, datasets, spool_pending,
+            "SELECT agent_id::text AS agent_id, hostname, version, os, datasets, spool_pending, response,
                     to_json(started_at)#>>'{}' AS started_at, to_json(first_seen)#>>'{}' AS first_seen,
                     to_json(last_heartbeat)#>>'{}' AS last_heartbeat
              FROM agents ORDER BY hostname, agent_id",
@@ -67,6 +71,7 @@ impl Store {
                     os: r.try_get("os")?,
                     datasets: r.try_get("datasets")?,
                     spool_pending: r.try_get::<i64, _>("spool_pending")? as u64,
+                    response: r.try_get("response")?,
                     started_at: ts(r, "started_at")?,
                     first_seen: ts(r, "first_seen")?,
                     last_heartbeat: ts(r, "last_heartbeat")?,

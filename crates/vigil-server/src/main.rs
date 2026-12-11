@@ -14,6 +14,9 @@
 //!   `VIGIL_AI_MODEL` (default `claude-opus-5-5`)
 //! - `VIGIL_WEB_DIR`: built React UI (default `web/dist`)
 //! - `VIGIL_RULES_DIR`: Aegis Sigma rule files (default `rules/sigma`)
+//! - `VIGIL_PLAYBOOKS_DIR`: SOAR playbook files (default `playbooks`)
+//! - `VIGIL_SOAR_PROTECT`: addresses playbooks never block, comma separated
+//!   (`192.168.1.10, 10.10.0.0/24`); loopback and the like always are
 //! - `VIGIL_ADMIN_PASSWORD` (+ `VIGIL_ADMIN_USER`, default `arba`): creates
 //!   the first admin when there are no accounts yet
 //! - `VIGIL_COOKIE_SECURE=1`: mark the session cookie `Secure` (HTTPS only)
@@ -24,6 +27,7 @@ mod auth;
 mod ingest;
 mod parse;
 mod rules;
+mod soar;
 mod state;
 mod triage;
 mod view;
@@ -67,7 +71,12 @@ async fn main() -> Result<()> {
     let rules_dir = std::env::var("VIGIL_RULES_DIR").unwrap_or_else(|_| "rules/sigma".into());
     let rules = vigil_detect::catalog::Rules::load(std::path::Path::new(&rules_dir));
     rules::log_load(&rules.current());
-    let app = router(AppState::new(store, analyzer()?, rules).await.context("restoring detection state")?);
+    let guard = vigil_soar::Guard::from_list(&std::env::var("VIGIL_SOAR_PROTECT").unwrap_or_default())
+        .map_err(anyhow::Error::msg)
+        .context("VIGIL_SOAR_PROTECT")?;
+    let playbooks_dir = std::env::var("VIGIL_PLAYBOOKS_DIR").unwrap_or_else(|_| "playbooks".into());
+    let soar = soar::Soar::load(std::path::Path::new(&playbooks_dir), guard);
+    let app = router(AppState::new(store, analyzer()?, rules, soar).await.context("restoring detection state")?);
     let listener = tokio::net::TcpListener::bind(listen)
         .await
         .with_context(|| format!("binding {listen}"))?;
@@ -119,6 +128,12 @@ fn router(state: AppState) -> Router {
         .route("/api/v1/rules/reload", post(rules::reload))
         .route("/api/v1/rules/test", post(rules::test))
         .route("/api/v1/rules/{id}", get(rules::detail).patch(rules::patch))
+        .route("/api/v1/actions", get(soar::list))
+        .route("/api/v1/actions/{id}/approve", post(soar::approve))
+        .route("/api/v1/actions/{id}/decline", post(soar::decline))
+        .route("/api/v1/actions/{id}/release", post(soar::release))
+        .route("/api/v1/playbooks", get(soar::playbooks))
+        .route("/api/v1/playbooks/reload", post(soar::reload))
         .route("/api/v1/stats", get(view::stats))
         .route("/api/v1/logs", get(view::logs))
         .route("/api/v1/alerts", get(view::alerts))
@@ -137,6 +152,7 @@ fn router(state: AppState) -> Router {
         .route("/legacy", get(view::legacy_page))
         .route("/api/v1/ingest", post(ingest::ingest))
         .route("/api/v1/heartbeat", post(agents::heartbeat))
+        .route("/api/v1/agent/poll", post(soar::poll))
         .route("/api/v1/auth/login", post(auth::login));
 
     web::with_ui(protected.merge(open)).layer(DefaultBodyLimit::max(MAX_BODY_BYTES)).with_state(state)

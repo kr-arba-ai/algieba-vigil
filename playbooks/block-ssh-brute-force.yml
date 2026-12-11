@@ -1,0 +1,13 @@
+# SSH 비밀번호 대입이 잡히면 그 출발지를 공격받은 호스트에서 1시간 막자고 제안합니다.
+# 실행은 분석가가 승인해야 하고, 1시간이 지나면 호스트의 방화벽이 스스로 풉니다.
+id: block-ssh-brute-force
+title: SSH 무차별 대입 출발지 차단
+description: 같은 IP가 SSH 로그인을 여러 번 실패하면 공격받은 호스트의 방화벽(nftables)에서 그 IP를 1시간 막습니다.
+enabled: true
+when:
+  rules:
+    - vigil-ssh-brute-force
+    - vigil-ssh-brute-force-success
+action:
+  type: block_ip
+  duration: 1h

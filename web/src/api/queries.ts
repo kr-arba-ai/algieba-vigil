@@ -18,6 +18,8 @@ export const keys = {
   logs: (q: LogQuery) => ["logs", q] as const,
   rules: ["rules"] as const,
   rule: (id: string) => ["rules", id] as const,
+  actions: (event?: number) => ["actions", event ?? "all"] as const,
+  playbooks: ["playbooks"] as const,
 };
 
 export const useStats = () => useQuery({ queryKey: keys.stats, queryFn: api.stats, refetchInterval: POLL_MS });
@@ -144,3 +146,30 @@ export function useReloadRules() {
 }
 
 export const useRuleTest = () => useMutation({ mutationFn: (r: RuleTestRequest) => api.testRule(r) });
+
+// ---------- SOAR ----------
+
+/** Polls fast: an approved command finishes within seconds. */
+export const useActions = (event?: number) =>
+  useQuery({ queryKey: keys.actions(event), queryFn: () => api.actions(event), refetchInterval: POLL_MS });
+
+/** Approve / decline / release. Refreshes every action list and, for an
+ * event's action, that event (its history gets a line). */
+export function useActionStep() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, step, note }: { id: string; step: "approve" | "decline" | "release"; note?: string }) =>
+      step === "approve" ? api.approveAction(id) : step === "decline" ? api.declineAction(id, note ?? "") : api.releaseAction(id),
+    onSettled: (a) => {
+      void qc.invalidateQueries({ queryKey: ["actions"] });
+      if (a?.event_id) void qc.invalidateQueries({ queryKey: keys.event(a.event_id) });
+    },
+  });
+}
+
+export const usePlaybooks = () => useQuery({ queryKey: keys.playbooks, queryFn: api.playbooks, refetchInterval: 60_000 });
+
+export function useReloadPlaybooks() {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: api.reloadPlaybooks, onSuccess: (d) => qc.setQueryData(keys.playbooks, d) });
+}

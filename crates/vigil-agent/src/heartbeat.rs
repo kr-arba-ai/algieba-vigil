@@ -35,6 +35,7 @@ impl Beat {
                 started_at: Timestamp::now(),
                 datasets,
                 spool_pending: 0,
+                response: cfg.response.enabled,
             },
             spool: Spool::new(cfg.spool_dir(), cfg.spool.max_mb)?,
         })

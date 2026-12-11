@@ -2,6 +2,7 @@ import type { EventDetail, EntityRef } from "../../api/types";
 import { Entity, type EntityType } from "../../components/Entity";
 import { Card } from "../../components/States";
 import { dateTime, span } from "../../lib/format";
+import { ActionsCard } from "./ActionsCard";
 import { AiPanel } from "./AiPanel";
 import { NotesCard } from "./NotesCard";
 import { TriageCard } from "./TriageCard";
@@ -68,6 +69,7 @@ export function OverviewTab({ ev }: { ev: EventDetail }) {
       </div>
 
       <div className="space-y-5">
+        <ActionsCard ev={ev} />
         <TriageCard key={ev.updated_at} ev={ev} />
         <NotesCard ev={ev} />
       </div>

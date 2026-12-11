@@ -16,6 +16,7 @@ import { LogSearchPage, type TimeRange, timeRanges } from "./pages/LogSearch";
 import { NotFound } from "./pages/NotFound";
 import { OverviewPage } from "./pages/Overview";
 import { placeholders, PlaceholderPage } from "./pages/Placeholder";
+import { SoarPage } from "./pages/Soar";
 import { SettingsPage } from "./pages/Settings";
 
 const str = (v: unknown): string | undefined => (typeof v === "string" && v.trim() !== "" ? v.trim() : undefined);
@@ -132,13 +133,15 @@ const ruleTestRoute = createRoute({
   validateSearch: (s: Record<string, unknown>): RuleTestSearch => ({ log: str(s.log), rule: str(s.rule) }),
 });
 
+const soarRoute = createRoute({ getParentRoute: () => appRoute, path: "/soar", component: SoarPage });
+
 const placeholderRoutes = placeholders.map((p) =>
   createRoute({ getParentRoute: () => appRoute, path: p.path, component: () => <PlaceholderPage info={p} /> }),
 );
 
 const routeTree = rootRoute.addChildren([
   loginRoute,
-  appRoute.addChildren([overviewRoute, eventsRoute, eventDetailRoute, logsRoute, settingsRoute, accountRoute, aegisRoute, ruleDetailRoute, ruleTestRoute, ...placeholderRoutes]),
+  appRoute.addChildren([overviewRoute, eventsRoute, eventDetailRoute, logsRoute, settingsRoute, accountRoute, aegisRoute, ruleDetailRoute, ruleTestRoute, soarRoute, ...placeholderRoutes]),
 ]);
 
 export const router = createRouter({

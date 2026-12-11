@@ -3,6 +3,8 @@
 // error ("http"), so the UI can tell "연결 끊김" from a server-side problem.
 
 import type {
+  ActionList,
+  ActionView,
   AgentView,
   AiAnalysis,
   AuditRow,
@@ -17,6 +19,7 @@ import type {
   HourCount,
   LogQuery,
   LogRecord,
+  PlaybookList,
   RuleDetail,
   RuleList,
   RuleLoadError,
@@ -94,6 +97,13 @@ export const api = {
   setRuleEnabled: (id: string, enabled: boolean) =>
     request<void>(`/rules/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ enabled }) }),
   reloadRules: () => request<{ rules: number; errors: RuleLoadError[] }>("/rules/reload", { method: "POST", body: "{}" }),
+  actions: (event?: number) => request<ActionList>(`/actions${qs({ event, limit: event ? 100 : 300 })}`),
+  approveAction: (id: string) => request<ActionView>(`/actions/${id}/approve`, { method: "POST", body: "{}" }),
+  declineAction: (id: string, note: string) =>
+    request<ActionView>(`/actions/${id}/decline`, { method: "POST", body: JSON.stringify({ note }) }),
+  releaseAction: (id: string) => request<ActionView>(`/actions/${id}/release`, { method: "POST", body: "{}" }),
+  playbooks: () => request<PlaybookList>("/playbooks"),
+  reloadPlaybooks: () => request<PlaybookList>("/playbooks/reload", { method: "POST", body: "{}" }),
   testRule: (r: RuleTestRequest) => request<RuleTestResponse>("/rules/test", { method: "POST", body: JSON.stringify(r) }),
 };
 

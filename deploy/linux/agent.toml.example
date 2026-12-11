@@ -14,6 +14,14 @@ max_wait_ms = 2000
 max_mb = 512
 retry_secs = 10
 
+# SOAR 대응: 분석가가 승인한 IP 차단·해제를 이 호스트의 nftables로 실행합니다.
+# 켜면 10초마다 서버에 명령을 묻습니다. 차단은 시간이 지나면 커널이 스스로 풉니다.
+# 확인: sudo nft list table inet vigil  /  모두 풀기: sudo nft delete table inet vigil
+[response]
+enabled = false
+# never_block = ["192.168.1.50", "10.0.0.0/8"]   # 서버 주소는 자동으로 제외
+# max_block_secs = 86400
+
 # Debian/Ubuntu: /var/log/auth.log, RHEL 계열: /var/log/secure
 [[source]]
 kind = "linux_auth_log"

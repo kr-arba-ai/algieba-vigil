@@ -8,8 +8,8 @@ const modules = [
   ["수집·파싱", "Linux 인증, Windows 이벤트, Suricata", true],
   ["탐지·이벤트 묶기", "임계치·순서 룰, 30분 창으로 이벤트 생성", true],
   ["Aegis 룰", "Sigma 룰 파일(rules/sigma), 켜기·끄기, 룰 테스트", true],
+  ["SOAR 승인·실행", "플레이북(playbooks/) 제안 → 분석가 승인 → 에이전트가 IP 차단(nftables)", true],
   ["Prompt + AI 분석", "가명 처리 후 Claude로 이벤트 판정", true],
-  ["SOAR", "플레이북 승인·실행", false],
   ["Scout 헌팅", "AI 가설 기반 로그 탐색", false],
   ["취약점 (CVE)", "호스트 취약점과 KEV 가산", false],
 ] as const;

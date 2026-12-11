@@ -3075,6 +3075,7 @@ dependencies = [
  "tracing-subscriber",
  "uuid",
  "vigil-common",
+ "vigil-soar",
  "windows-service",
  "windows-sys 0.61.2",
 ]
@@ -3134,15 +3135,23 @@ dependencies = [
  "tower-http",
  "tracing",
  "tracing-subscriber",
+ "uuid",
  "vigil-ai",
  "vigil-common",
  "vigil-detect",
+ "vigil-soar",
  "vigil-store",
 ]
 
 [[package]]
 name = "vigil-soar"
 version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "vigil-common",
+ "yaml_serde",
+]
 
 [[package]]
 name = "vigil-store"

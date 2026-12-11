@@ -7,6 +7,7 @@ description = "Host agent: collects logs, ships them to vigil-server, runs respo
 
 [dependencies]
 vigil-common = { path = "../vigil-common" }
+vigil-soar = { path = "../vigil-soar" }
 jiff.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -15,7 +16,7 @@ uuid.workspace = true
 anyhow = "1.0.105"
 flate2 = "1.1.11"
 reqwest = { version = "0.13.5", default-features = false, features = ["rustls", "json"] }
-tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "fs", "io-util", "time", "signal", "sync"] }
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "fs", "io-util", "time", "signal", "sync", "process"] }
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 

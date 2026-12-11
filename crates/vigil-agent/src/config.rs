@@ -19,6 +19,8 @@ pub struct AgentConfig {
     pub batch: BatchConfig,
     #[serde(default)]
     pub spool: SpoolConfig,
+    #[serde(default)]
+    pub response: ResponseConfig,
     #[serde(rename = "source")]
     pub sources: Vec<SourceConfig>,
 }
@@ -64,6 +66,32 @@ pub struct SpoolConfig {
 impl Default for SpoolConfig {
     fn default() -> Self {
         Self { dir: None, max_mb: 512, retry_secs: 10 }
+    }
+}
+
+/// `[response]`: run SOAR commands (IP block/unblock) the server hands out
+/// after an analyst approved them. Off unless turned on here.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ResponseConfig {
+    #[serde(default)]
+    pub enabled: bool,
+    /// Addresses this host never blocks, whatever the server says
+    /// (`a.b.c.d` or `a.b.c.d/n`). The server's own address is always kept.
+    #[serde(default)]
+    pub never_block: Vec<String>,
+    /// Longest block accepted, in seconds.
+    #[serde(default = "default_max_block")]
+    pub max_block_secs: u64,
+}
+
+fn default_max_block() -> u64 {
+    86_400
+}
+
+impl Default for ResponseConfig {
+    fn default() -> Self {
+        Self { enabled: false, never_block: Vec::new(), max_block_secs: default_max_block() }
     }
 }
 
@@ -128,6 +156,9 @@ impl AgentConfig {
                     }
                 }
             }
+        }
+        for n in &self.response.never_block {
+            vigil_soar::guard::Cidr::parse(n).map_err(|e| anyhow::anyhow!("response.never_block: {e}"))?;
         }
         if self.batch.max_lines == 0 {
             bail!("batch.max_lines must be at least 1");

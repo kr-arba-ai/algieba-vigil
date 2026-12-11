@@ -190,6 +190,8 @@ export interface AgentRecord {
   os: string;
   datasets: string[];
   spool_pending: number;
+  /** Runs SOAR response commands (`[response] enabled`). */
+  response: boolean;
   started_at: string;
   first_seen: string;
   last_heartbeat: string;
@@ -371,4 +373,67 @@ export interface RuleTestResponse {
   source: { product: string; services: string[]; categories: string[] };
   tested: number;
   results: RuleTestResult[];
+}
+
+// ---------- SOAR ----------
+
+export type ActionStatus = "proposed" | "declined" | "approved" | "sent" | "succeeded" | "failed" | "rejected" | "expired";
+
+/** `ResponseAction` on the wire; only block/unblock are produced today. */
+export interface ResponseActionJson {
+  type: string;
+  ip?: string;
+  duration_secs?: number;
+}
+
+export interface ActionView {
+  id: string;
+  event_id?: number;
+  alert_id?: string;
+  playbook_id?: string;
+  playbook_title?: string;
+  agent_id: string;
+  hostname: string;
+  action: ResponseActionJson;
+  target: string;
+  status: ActionStatus;
+  reason: string;
+  proposed_at: string;
+  decided_by: string | null;
+  decided_at: string | null;
+  sent_at: string | null;
+  finished_at: string | null;
+  detail: string | null;
+  active_until: string | null;
+  released_at: string | null;
+  parent_id: string | null;
+  /** Korean one-liner, e.g. "10.0.0.9 1시간 차단". */
+  label: string;
+  /** A block the host enforces right now. */
+  in_force: boolean;
+}
+
+export interface ActionList {
+  actions: ActionView[];
+  pending: number;
+  in_force: number;
+}
+
+export interface Playbook {
+  id: string;
+  title: string;
+  description: string;
+  enabled: boolean;
+  rules: string[];
+  min_level: RuleLevel | null;
+  action: { type: "block_ip"; duration_secs: number };
+  file: string;
+}
+
+export interface PlaybookList {
+  dir: string;
+  playbooks: Playbook[];
+  errors: RuleLoadError[];
+  /** Never blocked (VIGIL_SOAR_PROTECT). */
+  protected: string[];
 }

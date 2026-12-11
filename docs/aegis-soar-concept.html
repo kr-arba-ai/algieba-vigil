@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aegis 룰과 SOAR 개념</title>
+<meta name="claude:search" content="Algieba Vigil의 다음 개발 단계인 Aegis 룰 엔진과 SOAR 승인·실행을 설명하는 개념 페이지입니다. 로그가 룰을 거쳐 이벤트와 대응 명령이 되는 흐름도, 룰 테스트를 직접 눌러 보는 데모, 룰 화면과 승인 카드 시안이 있습니다. SIEM 탐지 룰과 플레이북 설계 설명서.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#F5F6F8,#0E1116);--sf:light-dark(#FFFFFF,#161B22);--sf2:light-dark(#F3F5F8,#11161D);
+--line:light-dark(#E4E8EE,#222A35);--line2:light-dark(#D3D9E1,#2A3240);
+--ink:light-dark(#161B22,#E6E9EF);--ink2:light-dark(#343C48,#C9D1DC);--mut:light-dark(#5D6876,#9AA4B2);--fnt:light-dark(#8A93A0,#6B7480);
+--acc:light-dark(#A66A00,#F5B544);--accs:light-dark(#FBF1DC,#1A2130);--gold:#F5B544;
+--ok:light-dark(#1C8A4E,#4FD18B);--okb:light-dark(#C9E8D6,#234A35);--bad:light-dark(#CC3333,#FF6B6B);--badb:light-dark(#F1C8C8,#5A2A2A);
+--warn:light-dark(#BF5F06,#FF9F43);--info:light-dark(#1F5FC4,#7DB8FF)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip}
+pre,.scroll{overflow-x:auto}code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+html{scroll-padding-top:72px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+header.top{background:var(--sf);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;padding:18px 0 0}
+.brand small{display:block;font:500 11px "Space Grotesk";letter-spacing:.14em;color:var(--mut)}
+.brand b{font:700 21px/1 "Space Grotesk"}
+h1{font-size:clamp(30px,4.4vw,46px);line-height:1.1;margin:22px 0 10px;letter-spacing:-.01em}
+.lede{font-size:18px;color:var(--ink2);max-width:62ch;margin:0 0 22px}
+.lede b{color:var(--acc)}
+nav.scroll{display:flex;gap:6px;padding:0 0 14px;white-space:nowrap}
+nav.scroll a{color:var(--mut);text-decoration:none;font-size:14px;padding:6px 12px;border:1px solid var(--line);border-radius:999px}
+nav.scroll a:hover{color:var(--acc);border-color:var(--acc)}
+
+section{padding:44px 0;border-bottom:1px solid var(--line)}
+h2{font-size:clamp(24px,3vw,32px);line-height:1.15;margin:0 0 8px}
+.sub{color:var(--mut);margin:0 0 22px;max-width:70ch}
+.card{background:var(--sf);border:1px solid var(--line);border-radius:12px;padding:20px}
+.grid2{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:1px 8px;border-radius:6px}
+.t-new{background:var(--accs);color:var(--acc)}.t-old{background:var(--sf2);color:var(--mut)}
+figure{margin:0}figcaption{color:var(--mut);font-size:14px;margin-top:10px}
+svg{display:block;width:100%;height:auto;color:var(--ink)}
+.brand svg{width:30px;flex:none}
+.wide{overflow-x:auto}.wide svg{min-width:760px}
+.flow text{font-family:"IBM Plex Sans KR",sans-serif}
+/* before / after */
+.ba h3{margin:0 0 10px;font-size:17px}
+.ba ul{margin:0;padding-left:18px;color:var(--ink2)}.ba li{margin:4px 0}
+.ba .now{border-left:3px solid var(--line2)}.ba .next{border-left:3px solid var(--gold)}
+/* rule tester */
+.tester{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr))}
+pre.yaml{margin:0;background:var(--sf2);border:1px solid var(--line);border-radius:8px;padding:14px;font-size:13px;line-height:1.55}
+.k{color:var(--info)}.s{color:var(--acc)}.c{color:var(--fnt)}
+.samples{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.samples button{font:inherit;font-size:14px;min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--line2);background:var(--sf);color:var(--ink2);cursor:pointer}
+.samples button[aria-pressed=true]{border-color:var(--gold);background:var(--accs);color:var(--acc);font-weight:600}
+.samples button:focus-visible,.tog:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.raw{font-size:12.5px;background:var(--sf2);border:1px solid var(--line);border-radius:8px;padding:10px 12px;overflow-wrap:anywhere;color:var(--ink2)}
+.checks{list-style:none;margin:14px 0 0;padding:0}
+.checks li{display:grid;grid-template-columns:28px 1fr;gap:6px;padding:8px 0;border-top:1px solid var(--line);font-size:14.5px}
+.checks .y{color:var(--ok);font-weight:700}.checks .n{color:var(--bad);font-weight:700}
+.verdict{margin-top:12px;padding:12px 14px;border-radius:8px;font-weight:600}
+.verdict.hit{background:var(--badb);color:var(--bad)}.verdict.miss{background:var(--okb);color:var(--ok)}
+/* mock tables */
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-size:12px;color:var(--mut);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+.lv{font-size:12px;font-weight:700}.lv.h{color:var(--warn)}.lv.c2{color:var(--bad)}.lv.m{color:#8F7300}
+:root[data-theme=dark] .lv.m{color:#F5D76E}
+.tog{width:44px;height:26px;border-radius:999px;border:0;background:var(--line2);position:relative;cursor:pointer;vertical-align:middle}
+.tog::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .15s}
+.tog[aria-checked=true]{background:var(--gold)}.tog[aria-checked=true]::after{left:21px}
+.bar{height:6px;border-radius:9px;background:var(--sf2);overflow:hidden;width:90px;display:inline-block;vertical-align:middle;margin-right:6px}
+.bar i{display:block;height:100%;background:var(--gold)}
+.mockhead{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.mockhead b{font-size:16px}
+.pill{font-size:12px;color:var(--mut);border:1px solid var(--line2);border-radius:999px;padding:2px 10px}
+/* SOAR steps */
+.steps{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));counter-reset:s}
+.step{background:var(--sf);border:1px solid var(--line);border-radius:12px;padding:14px;position:relative}
+.step h4{margin:0 0 4px;font-size:15px}.step p{margin:0;font-size:13.5px;color:var(--mut)}
+.step .who{display:inline-block;font-size:12px;font-weight:600;margin-bottom:6px;color:var(--acc)}
+.step.gate{border-color:var(--gold);background:var(--accs)}
+.approve{max-width:520px}
+.approve .row{display:flex;justify-content:space-between;gap:10px;padding:6px 0;font-size:14px;border-bottom:1px solid var(--line)}
+.approve .row span:first-child{color:var(--mut)}
+.btns{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.btn{font:inherit;font-size:14px;min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid var(--line2);background:var(--sf);color:var(--ink2);cursor:pointer}
+.btn.p{background:var(--gold);border-color:var(--gold);color:#2a1c00;font-weight:600}
+.state{margin-top:12px;font-size:14px;color:var(--mut)}
+/* plan */
+.plan{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr))}
+.plan h3{margin:0 0 6px}.plan ol{margin:8px 0 0;padding-left:20px;color:var(--ink2)}.plan li{margin:4px 0}
+.plan .demo{margin-top:12px;padding:10px 12px;border-radius:8px;background:var(--sf2);font-size:14px;color:var(--ink2)}
+.note{font-size:13px;color:var(--fnt);margin-top:10px}
+footer{padding:28px 0 48px;color:var(--fnt);font-size:13px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){.tog::after{transition:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div class="brand">
+    <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><path d="M15 2 L17.6 12.4 L28 15 L17.6 17.6 L15 28 L12.4 17.6 L2 15 L12.4 12.4 Z" fill="#F5B544"/></svg>
+    <div><small>ALGIEBA</small><b>Vigil</b></div>
+  </div>
+  <h1>룰은 "무엇이 수상한가", 플레이북은 "그때 무엇을 할까"</h1>
+  <p class="lede">다음 두 단계는 지금 흐름의 앞과 뒤를 넓힙니다. <b>Aegis</b>는 코드에 박힌 탐지 룰 3개를 화면에서 고르고 끄는 룰 파일로 바꾸고, <b>SOAR</b>는 이벤트에서 "IP 차단" 같은 대응을 사람이 승인하면 에이전트가 실제로 실행하게 합니다.</p>
+  <nav class="scroll" aria-label="섹션">
+    <a href="#flow">전체 흐름</a><a href="#rules">Aegis 룰</a><a href="#try">룰 테스트 해보기</a><a href="#rule-screen">룰 화면 시안</a><a href="#soar">SOAR 승인</a><a href="#delivery">명령 전달</a><a href="#plan">진행 순서</a>
+  </nav>
+</div></header>
+
+<main class="wrap">
+
+<section id="flow">
+  <h2>로그 한 줄이 차단까지 가는 길</h2>
+  <p class="sub">회색은 지금 있는 부분, 금색은 이번에 만들 부분입니다. 화살표 위 글자는 그 단계에서 실제로 넘어가는 것입니다.</p>
+  <figure class="card"><div class="wide">
+    <svg class="flow" viewBox="0 0 1180 400" role="img" aria-label="로그가 정규화되어 Aegis 룰에 맞으면 알림이 되고, 알림이 이벤트로 묶이며, 플레이북이 대응을 제안하면 분석가가 승인하고 에이전트가 호스트에서 실행하는 흐름">
+      <defs>
+        <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="currentColor"/></marker>
+        <marker id="arg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#F5B544"/></marker>
+      </defs>
+      <g font-size="12" fill="currentColor">
+        <!-- row 1: detection -->
+        <text x="20" y="24" font-size="13" font-weight="700" opacity=".6">탐지</text>
+        <g>
+          <rect x="20" y="40" width="150" height="74" rx="10" fill="none" stroke="currentColor" stroke-opacity=".3"/>
+          <text x="95" y="70" text-anchor="middle" font-size="14" font-weight="600">에이전트</text>
+          <text x="95" y="90" text-anchor="middle" opacity=".65">auth.log · 이벤트 로그</text>
+          <text x="95" y="105" text-anchor="middle" opacity=".65">eve.json</text>
+        </g>
+        <line x1="172" y1="77" x2="238" y2="77" stroke="currentColor" stroke-opacity=".5" marker-end="url(#ar)"/>
+        <text x="205" y="68" text-anchor="middle" opacity=".7">원본 줄</text>
+        <g>
+          <rect x="240" y="40" width="150" height="74" rx="10" fill="none" stroke="currentColor" stroke-opacity=".3"/>
+          <text x="315" y="70" text-anchor="middle" font-size="14" font-weight="600">정규화</text>
+          <text x="315" y="90" text-anchor="middle" opacity=".65">source.ip, user.name</text>
+          <text x="315" y="105" text-anchor="middle" opacity=".65">event.action …</text>
+        </g>
+        <line x1="392" y1="77" x2="458" y2="77" stroke="currentColor" stroke-opacity=".5" marker-end="url(#ar)"/>
+        <text x="425" y="68" text-anchor="middle" opacity=".7">필드</text>
+        <g>
+          <rect x="460" y="30" width="230" height="94" rx="12" fill="#F5B544" fill-opacity=".14" stroke="#F5B544" stroke-width="2"/>
+          <text x="575" y="62" text-anchor="middle" font-size="15" font-weight="700">Aegis 룰 엔진</text>
+          <text x="575" y="83" text-anchor="middle" opacity=".75">Sigma YAML 룰 수십 개</text>
+          <text x="575" y="100" text-anchor="middle" opacity=".75">켜기·끄기 · 임계치 · 순서</text>
+          <text x="575" y="116" text-anchor="middle" opacity=".55" font-size="11">지금: 코드에 룰 3개 고정</text>
+        </g>
+        <line x1="692" y1="77" x2="758" y2="77" stroke="#F5B544" stroke-width="2" marker-end="url(#arg)"/>
+        <text x="725" y="68" text-anchor="middle" opacity=".8">맞음</text>
+        <g>
+          <rect x="760" y="40" width="150" height="74" rx="10" fill="none" stroke="currentColor" stroke-opacity=".3"/>
+          <text x="835" y="70" text-anchor="middle" font-size="14" font-weight="600">알림</text>
+          <text x="835" y="90" text-anchor="middle" opacity=".65">룰 1번이 맞은 기록</text>
+          <text x="835" y="105" text-anchor="middle" opacity=".65">근거 로그 id</text>
+        </g>
+        <line x1="912" y1="77" x2="978" y2="77" stroke="currentColor" stroke-opacity=".5" marker-end="url(#ar)"/>
+        <text x="945" y="68" text-anchor="middle" opacity=".7">30분 묶기</text>
+        <g>
+          <rect x="980" y="40" width="180" height="74" rx="10" fill="none" stroke="currentColor" stroke-opacity=".3"/>
+          <text x="1070" y="70" text-anchor="middle" font-size="14" font-weight="600">이벤트 EVT-0007</text>
+          <text x="1070" y="90" text-anchor="middle" opacity=".65">위험도 · 담당 · 상태</text>
+          <text x="1070" y="105" text-anchor="middle" opacity=".65">AI 분석</text>
+        </g>
+        <!-- down to response -->
+        <path d="M1070 116 L1070 200 L1032 200" fill="none" stroke="#F5B544" stroke-width="2" marker-end="url(#arg)"/>
+        <text x="1080" y="164" opacity=".8">룰에 연결된</text>
+        <text x="1080" y="180" opacity=".8">플레이북 실행</text>
+
+        <!-- row 2: response -->
+        <text x="20" y="194" font-size="13" font-weight="700" opacity=".6">대응 (SOAR)</text>
+        <g>
+          <rect x="800" y="160" width="230" height="84" rx="12" fill="#F5B544" fill-opacity=".14" stroke="#F5B544" stroke-width="2"/>
+          <text x="915" y="190" text-anchor="middle" font-size="15" font-weight="700">플레이북</text>
+          <text x="915" y="210" text-anchor="middle" opacity=".75">"SSH 무차별 대입이면</text>
+          <text x="915" y="227" text-anchor="middle" opacity=".75">출발지 IP 1시간 차단 제안"</text>
+        </g>
+        <line x1="798" y1="202" x2="702" y2="202" stroke="#F5B544" stroke-width="2" marker-end="url(#arg)"/>
+        <text x="750" y="193" text-anchor="middle" opacity=".8">제안</text>
+        <g>
+          <rect x="470" y="160" width="230" height="84" rx="12" fill="#F5B544" fill-opacity=".14" stroke="#F5B544" stroke-width="2"/>
+          <text x="585" y="190" text-anchor="middle" font-size="15" font-weight="700">승인 대기</text>
+          <text x="585" y="210" text-anchor="middle" opacity=".75">분석가가 내용 보고</text>
+          <text x="585" y="227" text-anchor="middle" opacity=".75">승인 또는 거절</text>
+        </g>
+        <line x1="468" y1="202" x2="372" y2="202" stroke="#F5B544" stroke-width="2" marker-end="url(#arg)"/>
+        <text x="420" y="193" text-anchor="middle" opacity=".8">승인</text>
+        <g>
+          <rect x="140" y="160" width="230" height="84" rx="12" fill="#F5B544" fill-opacity=".14" stroke="#F5B544" stroke-width="2"/>
+          <text x="255" y="190" text-anchor="middle" font-size="15" font-weight="700">명령 대기열</text>
+          <text x="255" y="210" text-anchor="middle" opacity=".75">block_ip 10.10.0.144</text>
+          <text x="255" y="227" text-anchor="middle" opacity=".75">대상: arba-w1</text>
+        </g>
+        <path d="M255 246 L255 300 L292 300" fill="none" stroke="#F5B544" stroke-width="2" marker-end="url(#arg)"/>
+        <text x="265" y="276" opacity=".8">하트비트 응답에 실어 보냄</text>
+        <g>
+          <rect x="294" y="270" width="230" height="74" rx="10" fill="none" stroke="currentColor" stroke-opacity=".3"/>
+          <text x="409" y="298" text-anchor="middle" font-size="14" font-weight="600">에이전트가 실행</text>
+          <text x="409" y="318" text-anchor="middle" opacity=".65">nftables 차단 규칙 추가</text>
+          <text x="409" y="333" text-anchor="middle" opacity=".55" font-size="11">허용된 명령만, 되돌리기 가능</text>
+        </g>
+        <line x1="526" y1="307" x2="642" y2="307" stroke="currentColor" stroke-opacity=".5" marker-end="url(#ar)"/>
+        <text x="584" y="298" text-anchor="middle" opacity=".7">결과 보고</text>
+        <g>
+          <rect x="644" y="270" width="230" height="74" rx="10" fill="none" stroke="currentColor" stroke-opacity=".3"/>
+          <text x="759" y="298" text-anchor="middle" font-size="14" font-weight="600">이벤트 이력</text>
+          <text x="759" y="318" text-anchor="middle" opacity=".65">"차단 완료 · arba-w1"</text>
+          <text x="759" y="333" text-anchor="middle" opacity=".65">승인자 · 시각 · 되돌리기</text>
+        </g>
+        <text x="20" y="384" opacity=".55">Suricata 같은 네트워크 센서에서 본 공격도 같은 길을 탑니다. 룰 이름만 다릅니다.</text>
+      </g>
+    </svg></div>
+    <figcaption>탐지 쪽에서 바뀌는 건 가운데 상자 하나(룰을 코드에서 파일로)이고, 대응 쪽은 이벤트 뒤에 새 줄이 통째로 생깁니다.</figcaption>
+  </figure>
+</section>
+
+<section id="rules">
+  <h2>Aegis: 룰을 코드에서 파일로</h2>
+  <p class="sub">"수상하다"의 정의를 Rust 코드 대신 업계 표준 형식(Sigma)의 YAML 파일로 적습니다. 그러면 공개된 수천 개 룰을 가져다 쓰고, 서버를 다시 빌드하지 않고 화면에서 켜고 끌 수 있습니다.</p>
+  <div class="grid2 ba">
+    <div class="card now">
+      <h3><span class="tag t-old">지금</span> 룰이 코드 안에 있음</h3>
+      <ul>
+        <li>룰 3개: SSH 무차별 대입, Windows 로그온 무차별 대입, Suricata 알림</li>
+        <li>새 룰 = Rust 코드 수정 → 빌드 → 서버 재시작</li>
+        <li>어떤 룰이 오탐이 많은지 알 길이 없음</li>
+        <li>플레이북을 붙일 "룰 목록"이 없음</li>
+      </ul>
+    </div>
+    <div class="card next">
+      <h3><span class="tag t-new">바뀌면</span> 룰이 파일과 화면에 있음</h3>
+      <ul>
+        <li>SigmaHQ 공개 룰 중 우리 로그 종류(Linux 인증, Windows 보안, Suricata)에 맞는 것 수십 개</li>
+        <li>화면에서 켜기·끄기, 바로 적용</li>
+        <li>룰별 7일 알림 수, 종료 판정에서 계산한 오탐률</li>
+        <li>지금 있는 무차별 대입·순서 룰은 "상관 룰"로 그대로 유지</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="try">
+  <h2>룰 테스트 해보기</h2>
+  <p class="sub">아래 룰은 "sudo로 셸을 띄우면 알림"입니다. 로그를 골라 보면 룰의 조건마다 맞는지 표시됩니다. Aegis 화면의 "룰 테스트" 기능이 이렇게 동작합니다.</p>
+  <div class="tester">
+    <div class="card">
+      <pre class="yaml" aria-label="Sigma 룰 예시"><span class="k">title</span>: <span class="s">Sudo로 셸 실행</span>
+<span class="k">id</span>: <span class="s">aegis-linux-sudo-shell</span>
+<span class="k">level</span>: <span class="s">high</span>
+<span class="k">tags</span>: [<span class="s">attack.t1548.003</span>]
+<span class="k">logsource</span>:
+  <span class="k">product</span>: <span class="s">linux</span>
+  <span class="k">service</span>: <span class="s">auth</span>
+<span class="k">detection</span>:
+  <span class="k">sudo</span>:
+    <span class="k">event.action</span>: <span class="s">sudo-command</span>
+  <span class="k">shell</span>:
+    <span class="k">process.command_line|endswith</span>:
+      - <span class="s">/bin/bash</span>
+      - <span class="s">/bin/sh</span>
+  <span class="k">admin</span>:
+    <span class="k">user.name</span>: <span class="s">ansible</span>   <span class="c"># 자동화 계정은 제외</span>
+  <span class="k">condition</span>: <span class="s">sudo and shell and not admin</span></pre>
+      <p class="note">실제 Sigma 형식 그대로입니다. 필드 이름은 지금 정규화가 만드는 이름(ECS)과 같아서 그대로 맞춰 볼 수 있습니다.</p>
+    </div>
+    <div class="card">
+      <div class="samples" role="group" aria-label="샘플 로그">
+        <button type="button" data-i="0" aria-pressed="true">scanner가 셸 실행</button>
+        <button type="button" data-i="1" aria-pressed="false">ansible이 셸 실행</button>
+        <button type="button" data-i="2" aria-pressed="false">sudo로 apt 실행</button>
+      </div>
+      <div class="raw mono" id="raw">auth.log 한 줄</div>
+      <ul class="checks" id="checks"></ul>
+      <div class="verdict" id="verdict" role="status"></div>
+    </div>
+  </div>
+</section>
+
+<section id="rule-screen">
+  <h2>룰 화면 시안</h2>
+  <p class="sub">"Aegis 룰·플레이북" 메뉴의 첫 화면입니다. 한 화면이 "어떤 룰이 켜져 있고, 잘 맞는가?"에 답합니다. 숫자는 예시입니다.</p>
+  <div class="card">
+    <div class="mockhead"><b>룰 42개 · 켜짐 <span id="onCount">38</span></b><span class="pill">출처: SigmaHQ 31 · 자체 11</span></div>
+    <div class="scroll">
+    <table class="stack">
+      <thead><tr><th>룰</th><th>수준</th><th>ATT&amp;CK</th><th>7일 알림</th><th>오탐률</th><th>플레이북</th><th>켜짐</th></tr></thead>
+      <tbody id="ruleRows"></tbody>
+    </table>
+    </div>
+    <p class="note">오탐률 = 이 룰로 생긴 이벤트 중 "오탐"으로 종료된 비율. 높으면 끄거나 예외(위 예시의 ansible처럼)를 더할 후보입니다.</p>
+  </div>
+</section>
+
+<section id="soar">
+  <h2>SOAR: 사람이 승인하고, 에이전트가 실행</h2>
+  <p class="sub">플레이북은 대응을 "제안"만 합니다. 차단처럼 되돌리기 어려운 일은 분석가가 승인해야 실행됩니다. 이벤트 상태 "승인 대기"는 이미 만들어 둔 상태값입니다.</p>
+  <div class="steps">
+    <div class="step"><span class="who">플레이북</span><h4>1. 제안</h4><p>룰이 맞은 이벤트에 "10.10.0.144 차단(1시간)"을 붙임</p></div>
+    <div class="step gate"><span class="who">분석가</span><h4>2. 승인 대기</h4><p>대상·명령·기간을 보고 승인하거나 거절</p></div>
+    <div class="step"><span class="who">서버</span><h4>3. 명령 대기열</h4><p>대상 호스트의 에이전트 앞으로 명령 저장</p></div>
+    <div class="step"><span class="who">에이전트</span><h4>4. 실행</h4><p>허용 목록에 있는 명령만 실행, 결과 보고</p></div>
+    <div class="step"><span class="who">서버</span><h4>5. 기록·해제</h4><p>이력에 남기고 1시간 뒤 자동 해제 (수동 되돌리기도)</p></div>
+  </div>
+  <div class="grid2" style="margin-top:16px">
+    <div class="card approve" aria-live="polite">
+      <div class="mockhead"><b>승인 요청 · EVT-0005</b><span class="pill" id="apState">승인 대기</span></div>
+      <div class="row"><span>제안</span><span>플레이북 "SSH 무차별 대입 대응"</span></div>
+      <div class="row"><span>명령</span><span class="mono">block_ip 10.10.0.144</span></div>
+      <div class="row"><span>대상 호스트</span><span>arba-w1</span></div>
+      <div class="row"><span>기간</span><span>1시간 후 자동 해제</span></div>
+      <div class="row"><span>근거</span><span>로그인 실패 37회 / 1분, AI 판정 "악성"</span></div>
+      <div class="btns">
+        <button type="button" class="btn p" id="apOk">승인하고 실행</button>
+        <button type="button" class="btn" id="apNo">거절</button>
+        <button type="button" class="btn" id="apReset">처음으로</button>
+      </div>
+      <div class="state" id="apLog">눌러 보면 이후 단계가 어떻게 기록되는지 보입니다.</div>
+    </div>
+    <div class="card">
+      <h3 style="margin:0 0 8px;font-size:17px">안전장치</h3>
+      <ul style="margin:0;padding-left:18px;color:var(--ink2)">
+        <li>에이전트는 정해진 명령만 압니다: IP 차단·해제, 계정 잠금·해제 정도로 시작. 임의 셸 명령은 받지 않습니다.</li>
+        <li>승인 권한은 분석가 이상, 조회자는 볼 수만 있습니다 (어제 만든 계정 권한 그대로).</li>
+        <li>모든 차단에는 만료 시간이 있어 잊혀진 차단이 남지 않습니다.</li>
+        <li>관리 IP(이 PC, 저장소 서버)는 차단 대상에서 항상 제외합니다.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="delivery">
+  <h2>명령은 어떻게 에이전트에 닿나</h2>
+  <p class="sub">에이전트는 이미 1분마다 하트비트를 보냅니다. 서버가 그 응답에 대기 중인 명령을 실어 보내면, 에이전트 쪽에 포트를 열 필요가 없습니다. 대신 최대 1분 늦을 수 있어서, 승인 직후엔 다음 하트비트를 몇 초 간격으로 당겨 보냅니다.</p>
+  <figure class="card"><div class="wide">
+    <svg viewBox="0 0 900 290" role="img" aria-label="에이전트가 하트비트를 보내면 서버가 응답에 block_ip 명령을 담아 돌려주고, 에이전트가 실행 후 결과를 보고하는 순서">
+      <defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="currentColor"/></marker>
+      <marker id="ar3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#F5B544"/></marker></defs>
+      <g font-size="13" fill="currentColor" font-family="IBM Plex Sans KR, sans-serif">
+        <rect x="60" y="14" width="160" height="40" rx="8" fill="none" stroke="currentColor" stroke-opacity=".35"/>
+        <text x="140" y="39" text-anchor="middle" font-weight="600">에이전트 (arba-w1)</text>
+        <rect x="680" y="14" width="160" height="40" rx="8" fill="none" stroke="currentColor" stroke-opacity=".35"/>
+        <text x="760" y="39" text-anchor="middle" font-weight="600">vigil-server</text>
+        <line x1="140" y1="56" x2="140" y2="280" stroke="currentColor" stroke-opacity=".25" stroke-dasharray="4 4"/>
+        <line x1="760" y1="56" x2="760" y2="280" stroke="currentColor" stroke-opacity=".25" stroke-dasharray="4 4"/>
+        <line x1="142" y1="90" x2="756" y2="90" stroke="currentColor" stroke-opacity=".6" marker-end="url(#ar2)"/>
+        <text x="450" y="82" text-anchor="middle">POST /heartbeat (1분마다)</text>
+        <line x1="758" y1="122" x2="144" y2="122" stroke="currentColor" stroke-opacity=".6" marker-end="url(#ar2)"/>
+        <text x="450" y="114" text-anchor="middle" opacity=".7">응답: 명령 없음</text>
+        <rect x="690" y="140" width="140" height="26" rx="6" fill="#F5B544" fill-opacity=".18" stroke="#F5B544"/>
+        <text x="760" y="158" text-anchor="middle" font-size="12">분석가 승인</text>
+        <line x1="142" y1="190" x2="756" y2="190" stroke="currentColor" stroke-opacity=".6" marker-end="url(#ar2)"/>
+        <text x="450" y="182" text-anchor="middle">POST /heartbeat</text>
+        <line x1="758" y1="222" x2="144" y2="222" stroke="#F5B544" stroke-width="2" marker-end="url(#ar3)"/>
+        <text x="450" y="214" text-anchor="middle" font-weight="600">응답: block_ip 10.10.0.144 (1시간)</text>
+        <line x1="142" y1="262" x2="756" y2="262" stroke="currentColor" stroke-opacity=".6" marker-end="url(#ar2)"/>
+        <text x="450" y="254" text-anchor="middle">POST /commands/결과 (성공·실패·출력)</text>
+      </g>
+    </svg></div>
+    <figcaption>에이전트가 먼저 묻고 서버가 답하는 방향만 씁니다. 방화벽 바깥 장비도 같은 방식으로 붙일 수 있습니다.</figcaption>
+  </figure>
+</section>
+
+<section id="plan">
+  <h2>진행 순서</h2>
+  <p class="sub">플레이북이 "어떤 룰이 맞으면"에 붙기 때문에 룰 목록이 먼저 있어야 합니다.</p>
+  <div class="plan">
+    <div class="card next">
+      <h3>1단계 · Aegis 룰 엔진</h3>
+      <ol>
+        <li>rsigma로 Sigma YAML 읽기, 우리 필드 이름에 맞추기</li>
+        <li>SigmaHQ에서 Linux 인증·Windows 보안 룰 골라 넣기</li>
+        <li>지금 있는 무차별 대입·Suricata 룰은 상관 룰로 유지</li>
+        <li>룰 화면: 목록, 켜기·끄기, 7일 알림 수, 오탐률</li>
+        <li>룰 테스트: 로그를 붙여 넣으면 조건별 결과</li>
+      </ol>
+      <div class="demo">데모: 메인컴에서 새 로컬 관리자 계정을 만들면 Sigma 룰이 바로 알림을 내고, 화면에서 그 룰을 끄면 멈춘다.</div>
+    </div>
+    <div class="card next">
+      <h3>2단계 · SOAR 승인·실행</h3>
+      <ol>
+        <li>에이전트 명령 대기열과 하트비트 응답으로 전달</li>
+        <li>에이전트에 허용된 명령: IP 차단·해제 (nftables)</li>
+        <li>플레이북: 룰 → 제안할 명령 (YAML)</li>
+        <li>승인 화면, 이벤트 이력 기록, 자동 해제</li>
+      </ol>
+      <div class="demo">데모: 다른 VM에서 SSH 무차별 대입 → 이벤트 생성 → 차단 제안 → 승인 → 그 VM에서 접속이 끊김 → 1시간 뒤 자동 해제.</div>
+    </div>
+  </div>
+</section>
+</main>
+<footer class="wrap">Algieba Vigil 설계 메모 · 2026-12-12 · 룰 이름과 숫자는 예시입니다.</footer>
+
+<script>
+{
+const samples = [
+  { raw: "Dec 12 01:12:40 arba-w1 sudo: scanner : TTY=pts/0 ; PWD=/home/scanner ; USER=root ; COMMAND=/bin/bash",
+    f: { "event.action": "sudo-command", "process.command_line": "/bin/bash", "user.name": "scanner" } },
+  { raw: "Dec 12 01:13:02 arba-w1 sudo: ansible : PWD=/home/ansible ; USER=root ; COMMAND=/bin/sh",
+    f: { "event.action": "sudo-command", "process.command_line": "/bin/sh", "user.name": "ansible" } },
+  { raw: "Dec 12 01:14:55 arba-w1 sudo: arba : TTY=pts/1 ; PWD=/home/arba ; USER=root ; COMMAND=/usr/bin/apt update",
+    f: { "event.action": "sudo-command", "process.command_line": "/usr/bin/apt update", "user.name": "arba" } },
+];
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const raw = document.getElementById("raw"), checks = document.getElementById("checks"), verdict = document.getElementById("verdict");
+function show(i) {
+  const s = samples[i], f = s.f;
+  const sudo = f["event.action"] === "sudo-command";
+  const shell = ["/bin/bash", "/bin/sh"].some((x) => f["process.command_line"].endsWith(x));
+  const admin = f["user.name"] === "ansible";
+  raw.textContent = s.raw;
+  const row = (ok, label, val) => `<li><span class="${ok ? "y" : "n"}">${ok ? "✓" : "✗"}</span><span>${label} <span class="mono" style="color:var(--mut)">${esc(val)}</span></span></li>`;
+  checks.innerHTML =
+    row(sudo, "sudo: event.action = sudo-command", f["event.action"]) +
+    row(shell, "shell: 명령이 /bin/bash 또는 /bin/sh로 끝남", f["process.command_line"]) +
+    row(!admin, "not admin: 사용자가 ansible이 아님", f["user.name"]);
+  const hit = sudo && shell && !admin;
+  verdict.className = "verdict " + (hit ? "hit" : "miss");
+  verdict.textContent = hit ? "룰에 맞음 → 알림 \"Sudo로 셸 실행\" (높음) 생성" : !shell ? "맞지 않음: 셸이 아닌 명령이라 정상 작업" : "맞지 않음: 예외로 둔 자동화 계정";
+  document.querySelectorAll(".samples button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.i === String(i))));
+}
+document.querySelector(".samples").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) show(Number(b.dataset.i)); });
+show(0);
+
+const rules = [
+  ["SSH 무차별 대입", "자체 · 상관 룰", "h", "높음", "T1110.001", 14, 8, "IP 차단 제안", true],
+  ["Windows 로그온 무차별 대입", "자체 · 상관 룰", "h", "높음", "T1110", 3, 0, "IP 차단 제안", true],
+  ["Sudo로 셸 실행", "SigmaHQ", "h", "높음", "T1548.003", 6, 33, "–", true],
+  ["새 로컬 관리자 계정", "SigmaHQ", "c2", "치명", "T1136.001", 1, 0, "계정 잠금 제안", true],
+  ["보안 로그 삭제", "SigmaHQ", "c2", "치명", "T1070.001", 0, 0, "–", true],
+  ["Suricata ET SCAN", "Suricata", "m", "중간", "T1046", 22, 64, "–", false],
+];
+const tb = document.getElementById("ruleRows");
+tb.innerHTML = rules.map((r, i) => `<tr>
+  <td><b>${esc(r[0])}</b><div style="font-size:12px;color:var(--fnt)">${esc(r[1])}</div></td>
+  <td><span class="lv ${r[2]}">${esc(r[3])}</span></td>
+  <td class="mono" style="font-size:12.5px">${esc(r[4])}</td>
+  <td>${r[5]}</td>
+  <td><span class="bar"><i style="width:${r[6]}%"></i></span>${r[6]}%</td>
+  <td style="font-size:13px;color:var(--ink2)">${esc(r[7])}</td>
+  <td><button type="button" class="tog" role="switch" aria-checked="${r[8]}" aria-label="${esc(r[0])} 켜기" data-i="${i}"></button></td>
+</tr>`).join("");
+const onCount = document.getElementById("onCount");
+tb.addEventListener("click", (e) => {
+  const b = e.target.closest(".tog"); if (!b) return;
+  const on = b.getAttribute("aria-checked") !== "true";
+  b.setAttribute("aria-checked", String(on));
+  onCount.textContent = String(Number(onCount.textContent) + (on ? 1 : -1));
+});
+
+const apState = document.getElementById("apState"), apLog = document.getElementById("apLog");
+const okB = document.getElementById("apOk"), noB = document.getElementById("apNo");
+const t = () => { const d = new Date(); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
+okB.addEventListener("click", () => {
+  apState.textContent = "실행 완료";
+  apLog.innerHTML = `${t()} 승인 (arba)<br>${t()} arba-w1에 명령 전달 (다음 하트비트)<br>${t()} 차단 완료 · 1시간 후 자동 해제 예정`;
+  okB.disabled = noB.disabled = true;
+});
+noB.addEventListener("click", () => {
+  apState.textContent = "거절됨";
+  apLog.textContent = `${t()} 거절 (arba) · 명령은 보내지 않음, 이력에 남음`;
+  okB.disabled = noB.disabled = true;
+});
+document.getElementById("apReset").addEventListener("click", () => {
+  apState.textContent = "승인 대기";
+  apLog.textContent = "눌러 보면 이후 단계가 어떻게 기록되는지 보입니다.";
+  okB.disabled = noB.disabled = false;
+});
+}
+</script>
+</body>
+</html>

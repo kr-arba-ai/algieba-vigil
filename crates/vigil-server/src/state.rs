@@ -19,7 +19,7 @@ use vigil_common::log::LogRecord;
 use vigil_common::module::Detector;
 use vigil_common::raw::RawLog;
 use vigil_detect::group::EventGrouper;
-use vigil_detect::ssh::SshBruteForce;
+use vigil_detect::bruteforce::{self, BruteForce};
 use vigil_store::{Store, StoreError};
 
 use crate::parse;
@@ -58,7 +58,10 @@ impl AppState {
         Ok(Self {
             store,
             pipeline: Arc::new(Mutex::new(Pipeline {
-                detectors: vec![Box::new(SshBruteForce::default())],
+                detectors: vec![
+                    Box::new(BruteForce::with_defaults(bruteforce::SSH)),
+                    Box::new(BruteForce::with_defaults(bruteforce::WINDOWS_LOGON)),
+                ],
                 grouper,
             })),
             batches: Arc::new(AtomicU64::new(0)),

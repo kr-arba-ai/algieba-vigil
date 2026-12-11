@@ -39,14 +39,15 @@ pub struct FileTail {
 
 impl FileTail {
     pub fn new(cfg: &SourceConfig, state_dir: &std::path::Path, agent_id: AgentId, hostname: String, max_batch: usize) -> Self {
+        let path = cfg.path.clone().expect("validated: file sources have a path");
         Self {
             kind: cfg.kind,
-            path: cfg.path.clone(),
+            store: OffsetStore::new(state_dir, &path),
+            path,
             from_beginning: cfg.from_beginning,
             agent_id,
             hostname,
             max_batch,
-            store: OffsetStore::new(state_dir, &cfg.path),
             reader: None,
             offset: Offset::default(),
             partial: String::new(),

@@ -16,7 +16,7 @@ use vigil_common::ids::{AlertId, EventId};
 use vigil_common::risk::RiskBreakdown;
 
 use crate::secs_between;
-use crate::ssh::merge;
+use crate::bruteforce::merge;
 
 pub struct EventGrouper {
     window_secs: i64,

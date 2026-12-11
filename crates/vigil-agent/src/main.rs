@@ -1,6 +1,8 @@
-//! vigil-agent: follows log files on this host and ships them to vigil-server.
+//! vigil-agent: follows log files (Linux) and event log channels (Windows)
+//! on this host and ships them to vigil-server.
 //!
-//! Usage: `vigil-agent [--config /etc/vigil/agent.toml]`
+//! Usage: `vigil-agent [--config <path>]`. Default config path:
+//! `/etc/vigil/agent.toml` on Linux, `C:\ProgramData\Vigil\agent.toml` on Windows.
 
 mod config;
 mod host;
@@ -8,6 +10,7 @@ mod shipper;
 mod spool;
 mod state;
 mod tail;
+mod winlog;
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -19,7 +22,11 @@ use vigil_common::module::Source;
 
 use crate::config::AgentConfig;
 use crate::shipper::Shipper;
+use crate::config::SourceConfig;
 use crate::tail::FileTail;
+use crate::winlog::WinEventLog;
+use vigil_common::ids::AgentId;
+use vigil_common::raw::SourceKind;
 
 #[tokio::main]
 async fn main() -> Result<()> {
@@ -45,7 +52,7 @@ async fn main() -> Result<()> {
 
     let mut tails = Vec::new();
     for src in &cfg.sources {
-        let mut tail = FileTail::new(src, &cfg.state_dir, agent_id, hostname.clone(), cfg.batch.max_lines);
+        let mut tail = make_source(src, &cfg, agent_id, &hostname);
         let tx = tx.clone();
         let mut stop = stop_rx.clone();
         tails.push(tokio::spawn(async move {
@@ -86,10 +93,26 @@ async fn main() -> Result<()> {
     Ok(())
 }
 
+fn make_source(src: &SourceConfig, cfg: &AgentConfig, agent_id: AgentId, hostname: &str) -> Box<dyn Source> {
+    match src.kind {
+        SourceKind::WindowsEventLog => Box::new(WinEventLog::new(
+            src.channel.as_deref().expect("validated: event log sources have a channel"),
+            &src.event_ids,
+            src.from_beginning,
+            &cfg.state_dir,
+            agent_id,
+            hostname.to_owned(),
+            cfg.batch.max_lines,
+        )),
+        _ => Box::new(FileTail::new(src, &cfg.state_dir, agent_id, hostname.to_owned(), cfg.batch.max_lines)),
+    }
+}
+
 fn config_path() -> Result<PathBuf> {
+    let default = if cfg!(windows) { r"C:\ProgramData\Vigil\agent.toml" } else { "/etc/vigil/agent.toml" };
     let mut args = std::env::args().skip(1);
     match (args.next().as_deref(), args.next()) {
-        (None, _) => Ok(PathBuf::from("/etc/vigil/agent.toml")),
+        (None, _) => Ok(PathBuf::from(default)),
         (Some("--config" | "-c"), Some(p)) => Ok(PathBuf::from(p)),
         (Some(other), _) => bail!("unknown argument `{other}`. usage: vigil-agent [--config <path>]"),
     }

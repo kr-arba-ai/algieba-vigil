@@ -5,6 +5,7 @@
 //! the agent sent is lost.
 
 mod linux_auth;
+mod windows;
 
 use std::collections::BTreeMap;
 
@@ -15,8 +16,11 @@ use vigil_common::raw::{RawLog, SourceKind};
 
 pub fn normalize(raw: &RawLog, ingested_at: Timestamp) -> LogRecord {
     let mut rec = base(raw, ingested_at);
-    if raw.source == SourceKind::LinuxAuthLog {
-        linux_auth::parse(&mut rec, strip_bom(&raw.payload));
+    let payload = strip_bom(&raw.payload);
+    match raw.source {
+        SourceKind::LinuxAuthLog => linux_auth::parse(&mut rec, payload),
+        SourceKind::WindowsEventLog => windows::parse(&mut rec, payload),
+        _ => {}
     }
     rec
 }

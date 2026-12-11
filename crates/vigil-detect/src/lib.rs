@@ -1,15 +1,16 @@
 //! Detection: rules that turn normalized logs into alerts, and the grouping
 //! step that turns alerts into events.
 //!
-//! - [`ssh::SshBruteForce`]: threshold rule on failed SSH logons per source IP,
-//!   plus the "brute force then success" follow-up alert.
+//! - [`bruteforce::BruteForce`]: threshold rule on failed logons per source
+//!   IP, plus the "brute force then success" follow-up alert. Profiles for
+//!   SSH and Windows network/RDP logons.
 //! - [`group::EventGrouper`]: alerts with the same `group_key` inside the
 //!   grouping window join one [`vigil_common::event::Event`].
 //!
 //! Sigma rules (rsigma) will plug in behind the same `Detector` trait later.
 
+pub mod bruteforce;
 pub mod group;
-pub mod ssh;
 
 use vigil_common::Timestamp;
 

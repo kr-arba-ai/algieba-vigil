@@ -1,6 +1,6 @@
 # source-map — Algieba Vigil
 
-최종 확인: 2026-12-11 · 측정 기준: git 추적 파일 65개, 약 4828줄 (Cargo.lock 제외)
+최종 확인: 2026-12-11 · 측정 기준: git 추적 파일 68개, 약 5466줄 (Cargo.lock 제외)
 읽지 않는 경로: `target/`, `Cargo.lock`
 
 ## 디렉터리
@@ -11,7 +11,7 @@
 | `docs/TECH_STACK.md` | 기술 스택 결정과 이유 |
 | `docs/structure.html` | 전체 구조 그림 |
 | `crates/vigil-common/` | 공용 타입·모듈 트레이트 |
-| `crates/vigil-agent/` | 호스트 에이전트 (파일 tail → gzip NDJSON 전송) |
+| `crates/vigil-agent/` | 호스트 에이전트 (Linux 파일 tail, Windows 이벤트 로그 → gzip NDJSON 전송) |
 | `crates/vigil-server/` | 수집 서버 (axum): 수집 → 파싱 → ClickHouse 저장 → 탐지 → 이벤트 → PostgreSQL 저장 |
 | `crates/vigil-detect/` | 탐지 룰(임계치·순서)과 알림→이벤트 묶기 |
 | `crates/vigil-store/` | 저장소: 로그는 ClickHouse, 알림·이벤트는 PostgreSQL |
@@ -21,6 +21,7 @@
 | `deploy/storage/` | 저장소 호스트용 `docker-compose.yml`(PostgreSQL 17, ClickHouse 25.8), `.env.example` |
 | `deploy/storage-tunnel.ps1` | 예비용 PC → 저장소 SSH 터널 (15432→5432, 18123→8123). 지금은 보안 그룹 `vigil-storage`로 직접 연결 |
 | `deploy/dev-server.ps1` | 저장소 루트 `.env`(git 제외)를 읽어 서버 실행 |
+| `deploy/windows/agent.toml.example` | Windows 호스트용 에이전트 설정 예시 (Security 채널, 이벤트 ID 목록) |
 | `deploy/linux/` | 호스트에서 실행되는 설치 파일: `install.sh`, `vigil-agent.service`(systemd), `agent.toml.example` |
 
 ## 파일별
@@ -42,9 +43,10 @@
 ### vigil-agent/src
 | 파일 | 용도 · 핵심 심볼 |
 |---|---|
-| `main.rs` | 진입점, `--config` (기본 /etc/vigil/agent.toml) |
-| `config.rs` | `AgentConfig`, `[server]`, `[batch]`, `[spool]`, `[[source]]` |
+| `main.rs` | 진입점, `--config` (기본 /etc/vigil/agent.toml, Windows는 C:\ProgramData\Vigil\agent.toml), `make_source()` |
+| `config.rs` | `AgentConfig`, `[server]`, `[batch]`, `[spool]`, `[[source]]`(`path` 또는 `channel`+`event_ids`) |
 | `tail.rs` | `FileTail`: 파일 추적, 회전 처리 (unix/비unix 분기) |
+| `winlog.rs` | `WinEventLog`: `EvtQuery`로 채널 폴링, `EventRecordID` 위치 저장, XML 렌더 (Windows 전용, 그 외는 오류) |
 | `shipper.rs` | `Shipper`: 배치 → `POST /api/v1/ingest` (gzip NDJSON), 재시도 |
 | `spool.rs` | 전송 실패 배치 디스크 보관 |
 | `state.rs` | agent_id·오프셋 저장 |
@@ -57,6 +59,7 @@
 | `ingest.rs` | `ingest()`: gzip NDJSON → `RawLog` 검증, 4xx/2xx 규칙 |
 | `parse/mod.rs` | `normalize()`: `RawLog` → `LogRecord`, BOM 제거, 못 읽은 줄도 보관 |
 | `parse/linux_auth.rs` | auth.log: syslog 머리(RFC3339/고전), sshd 실패·성공, sudo |
+| `parse/windows.rs` | Windows 이벤트 XML: 4624/4625 로그온, 4688 프로세스, 4720/4732/4740 계정, 1102 로그 삭제 |
 | `state.rs` | `AppState`: `Store` + 탐지 파이프라인(`Detector`, `EventGrouper`), `ingest()`(로그 저장 실패 시 503, 생성·알림 추가 이력), `apply_to_event()`, 시작 시 열린 이벤트 복원 |
 | `triage.rs` | 이벤트 처리: `patch_event`(상태·담당자·판정, 종료엔 판정 필수), `add_note`, 변경마다 이력 기록 |
 | `view.rs` | `stats/logs/alerts/events/event/page`, `EventView`(위험도 라벨 "40 중간"), `event_detail()`(알림·이력 포함), DB 오류 시 503 |
@@ -65,7 +68,7 @@
 ### vigil-detect/src
 | 파일 | 용도 · 핵심 심볼 |
 |---|---|
-| `ssh.rs` | `SshBruteForce`(`Detector`): 같은 IP 실패 5연결/5분 → high 알림, 창 안에서는 기존 알림 갱신; 이어진 성공 → critical "then success" |
+| `bruteforce.rs` | `BruteForce`(`Detector`) + `Profile`(`SSH`, `WINDOWS_LOGON`): 같은 IP 실패 5연결/5분 → high 알림, 창 안에서는 기존 알림 갱신, 이어진 성공 → critical. 루프백은 그룹 키에 호스트명 |
 | `group.rs` | `EventGrouper`: 같은 `group_key` + 30분 창 → 한 이벤트(`EVT-0001`), 위험도 = 룰 심각도 + 공격 단계, `restore()`/`prune()`/`update()`/`placed()`, 종료된 이벤트엔 새 알림 안 붙음 |
 | `lib.rs` | 모듈 선언, `secs_between()` |
 
@@ -98,12 +101,12 @@
 
 | 작업 | 시작 파일 |
 |---|---|
-| 새 로그 소스 종류 추가 | `vigil-common/src/raw.rs` → `vigil-agent/src/config.rs` |
+| 새 로그 소스 종류 추가 | `vigil-common/src/raw.rs` → `vigil-agent/src/config.rs`, `main.rs`의 `make_source()` |
 | 에이전트 전송 방식 | `vigil-agent/src/shipper.rs`, `spool.rs` |
 | 수집 API 변경 | `vigil-server/src/ingest.rs`, `main.rs` |
 | 저장소 스키마·쿼리 | `vigil-store/schema/`, `migrations/`, `src/logs.rs`, `src/meta.rs` |
 | 개발 서버 실행 | `deploy/storage-tunnel.ps1` → `deploy/dev-server.ps1` |
-| 탐지 룰 | `vigil-detect/src/ssh.rs` (예시), `vigil-server/src/state.rs`의 `detectors` 등록 |
+| 탐지 룰 | `vigil-detect/src/bruteforce.rs` (예시), `vigil-server/src/state.rs`의 `detectors` 등록 |
 | 새 로그 형식 파싱 | `vigil-server/src/parse/mod.rs` → 소스별 파일 |
 | 이벤트 묶기·위험도 | `vigil-detect/src/group.rs` |
 | 이벤트 처리(상태·담당·메모) | `vigil-server/src/triage.rs` |

@@ -72,15 +72,24 @@ impl Default for SpoolConfig {
 pub struct SourceConfig {
     /// What the lines are, so the server picks the right parser.
     pub kind: SourceKind,
-    /// File to follow. Rotation (rename or truncate) is handled.
-    pub path: PathBuf,
+    /// File to follow (file kinds). Rotation (rename or truncate) is handled.
+    pub path: Option<PathBuf>,
+    /// Event log channel, e.g. `Security` (`windows_event_log` only).
+    pub channel: Option<String>,
+    /// Only these event ids (`windows_event_log` only). Empty = all.
+    #[serde(default)]
+    pub event_ids: Vec<u32>,
     /// Read the existing content on first start instead of only new lines.
     #[serde(default)]
     pub from_beginning: bool,
 }
 
 fn default_state_dir() -> PathBuf {
-    PathBuf::from("/var/lib/vigil-agent")
+    if cfg!(windows) {
+        PathBuf::from(r"C:\ProgramData\Vigil\state")
+    } else {
+        PathBuf::from("/var/lib/vigil-agent")
+    }
 }
 
 impl AgentConfig {
@@ -103,6 +112,22 @@ impl AgentConfig {
         let mtls = (self.server.client_cert.is_some(), self.server.client_key.is_some());
         if mtls.0 != mtls.1 {
             bail!("server.client_cert and server.client_key must be set together");
+        }
+        for (i, src) in self.sources.iter().enumerate() {
+            let n = i + 1;
+            match src.kind {
+                SourceKind::WindowsEventLog => {
+                    if src.channel.is_none() {
+                        bail!("source #{n}: windows_event_log needs `channel` (e.g. \"Security\")");
+                    }
+                }
+                SourceKind::Syslog => bail!("source #{n}: syslog is received by the server, not read by the agent"),
+                _ => {
+                    if src.path.is_none() {
+                        bail!("source #{n}: {:?} needs `path`", src.kind);
+                    }
+                }
+            }
         }
         if self.batch.max_lines == 0 {
             bail!("batch.max_lines must be at least 1");

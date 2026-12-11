@@ -1,0 +1,24 @@
+# C:\ProgramData\Vigil\agent.toml — Windows 호스트용 예시 (개발 단계: 평문 HTTP)
+# Security 채널은 관리자 권한(또는 Event Log Readers 그룹)이 있어야 읽힙니다.
+# hostname = "WIN-01"          # 생략하면 OS 호스트명
+state_dir = 'C:\ProgramData\Vigil\state'
+
+[server]
+url = "http://192.168.1.50:7514"
+insecure_dev = true             # 운영에서는 https + mTLS, 이 줄 삭제
+
+[batch]
+max_lines = 500
+max_wait_ms = 2000
+
+# 로그온 성공·실패, 계정 생성·잠김, 그룹 추가, 감사 로그 삭제, 프로세스 생성.
+# 4688은 "프로세스 만들기" 감사 정책이 켜져 있어야 기록됩니다.
+[[source]]
+kind = "windows_event_log"
+channel = "Security"
+event_ids = [4624, 4625, 4688, 4720, 4732, 4740, 1102]
+
+# Sysmon을 설치했다면 주석 해제 (서버 파서는 아직 공통 필드만 읽음)
+# [[source]]
+# kind = "windows_event_log"
+# channel = "Microsoft-Windows-Sysmon/Operational"

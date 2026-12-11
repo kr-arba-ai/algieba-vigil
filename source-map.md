@@ -1,6 +1,6 @@
 # source-map — Algieba Vigil
 
-최종 확인: 2026-12-11 · 측정 기준: git 추적 파일 47개, 약 2,410줄 (Cargo.lock 제외)
+최종 확인: 2026-12-11 · 측정 기준: git 추적 파일 49개, 약 2,480줄 (Cargo.lock 제외)
 읽지 않는 경로: `target/`, `Cargo.lock`
 
 ## 디렉터리
@@ -14,7 +14,9 @@
 | `crates/vigil-agent/` | 호스트 에이전트 (파일 tail → gzip NDJSON 전송) |
 | `crates/vigil-server/` | 수집 서버 (axum) |
 | `crates/vigil-{store,detect,ai,soar,vuln}/` | 아직 골격(lib.rs 12줄)만 있음 |
-| `deploy/linux/` | 에이전트 설치: `install.sh`, `vigil-agent.service`(systemd), `agent.toml.example` |
+| `deploy/build-agent.ps1` | 이 PC에서 Linux 에이전트 크로스 빌드(zigbuild, glibc 2.31) → `dist/vigil-agent-linux-x86_64.tar.gz` |
+| `deploy/install-agent.ps1` | 패키지를 `user@host`로 scp 후 설치·재시작 (설정 파일 유지) |
+| `deploy/linux/` | 호스트에서 실행되는 설치 파일: `install.sh`, `vigil-agent.service`(systemd), `agent.toml.example` |
 
 ## 파일별
 
@@ -70,4 +72,5 @@
 | 수집 API 변경 | `vigil-server/src/ingest.rs`, `main.rs` |
 | 저장소 연결 | `vigil-store/src/lib.rs`, `vigil-server/src/state.rs` 대체 |
 | 탐지 룰 | `vigil-detect/src/lib.rs` |
+| 에이전트 배포 | `deploy/build-agent.ps1` → `deploy/install-agent.ps1 ubuntu@<host>` |
 | 기술 결정 확인 | `docs/TECH_STACK.md` |

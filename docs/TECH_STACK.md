@@ -43,7 +43,7 @@
   - Rocket: 편하지만 릴리스 주기가 느립니다.
 
 ### 내부 메시지 버스: tokio 채널 (확정)
-- **이유:** 서버가 한 프로세스이므로 외부 브로커 없이 충분합니다. 토픽(`events.raw` → `events.normalized` → `alerts.new` → `alerts.enriched` → `ai.verdict` → `soar.command`)을 트레이트 뒤에 두어 나중에 바꿀 수 있게 합니다.
+- **이유:** 서버가 한 프로세스이므로 외부 브로커 없이 충분합니다. 토픽(`logs.raw` → `logs.normalized` → `alerts.new` → `alerts.enriched` → `ai.verdict` → `soar.command`)을 트레이트 뒤에 두어 나중에 바꿀 수 있게 합니다.
 - **대안:**
   - NATS (JetStream): 서버를 여러 대로 나눌 때 1순위입니다.
   - Kafka, Redpanda: 대규모 SIEM의 표준이지만 1인 개발과 데모에는 과합니다.
@@ -120,6 +120,7 @@
 
 ### 배포·데모: Docker Compose (확정)
 - 서버, ClickHouse, PostgreSQL, 데모용 공격 대상 VM 대신 컨테이너를 한 번에 띄웁니다.
+- 에이전트는 도커가 아니라 호스트에 직접 설치하는 단일 바이너리입니다. Linux는 systemd 서비스(.deb/.rpm), Windows는 Windows 서비스(.msi). 컨테이너로 돌리면 Windows 이벤트 로그를 읽을 수 없고, Linux에서도 대응 명령을 위해 `--privileged`와 호스트 네트워크·PID를 열어야 해 격리 의미가 없습니다. 데모에서만 공격 대상 컨테이너 안에 에이전트를 함께 넣고, Suricata 센서도 컨테이너로 띄웁니다.
 - 테스트 환경과 공개 여부는 나중에 정합니다.
 
 ## 라이선스 메모

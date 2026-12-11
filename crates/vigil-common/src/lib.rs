@@ -1,14 +1,30 @@
-pub fn add(left: u64, right: u64) -> u64 {
-    left + right
-}
+//! Shared types and module traits for Algieba Vigil.
+//!
+//! Every other crate depends on this one. It defines the three kinds of data
+//! the product handles and the contracts modules use to talk to each other:
+//!
+//! - [`log::LogRecord`]: a normalized log line (an ECS subset), stored in ClickHouse.
+//! - [`alert::Alert`]: a detection rule matched one or more logs.
+//! - [`event::Event`]: alerts grouped into the unit an analyst works on (`EVT-0142`).
+//!
+//! Screens link to each other through the shared keys in [`entity::Entity`]
+//! (host, IP, user, event id). Modules exchange data over the topics in
+//! [`bus`], and plug in through the traits in [`module`].
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+pub mod alert;
+pub mod bus;
+pub mod command;
+pub mod config;
+pub mod entity;
+pub mod error;
+pub mod event;
+pub mod ids;
+pub mod log;
+pub mod module;
+pub mod raw;
+pub mod risk;
 
-    #[test]
-    fn it_works() {
-        let result = add(2, 2);
-        assert_eq!(result, 4);
-    }
-}
+pub use error::{Error, Result};
+
+/// Point in time, always UTC. Re-exported so every crate uses the same type.
+pub type Timestamp = jiff::Timestamp;

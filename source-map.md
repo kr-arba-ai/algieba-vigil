@@ -46,7 +46,7 @@
 ### vigil-server/src
 | 파일 | 용도 · 핵심 심볼 |
 |---|---|
-| `main.rs` | 진입점, `VIGIL_LISTEN`(기본 0.0.0.0:8080), `router()` |
+| `main.rs` | 진입점, `VIGIL_LISTEN`(기본 0.0.0.0:7514), `router()` |
 | `ingest.rs` | `ingest()`: gzip NDJSON → `RawLog` 검증, 4xx/2xx 규칙 |
 | `state.rs` | `AppState`: 메모리 최근 로그 링버퍼 + 호스트/소스 통계 (임시, 저장소 전) |
 | `view.rs` | `stats()`, `logs()`, `page()`: 확인용 JSON·HTML |

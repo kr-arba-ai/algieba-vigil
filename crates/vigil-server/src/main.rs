@@ -3,7 +3,7 @@
 //! Phase 1 (dev): plain HTTP, logs kept in memory only. Storage (ClickHouse),
 //! parsing and mTLS come later.
 //!
-//! Usage: `vigil-server` — listens on `VIGIL_LISTEN` (default `0.0.0.0:8080`).
+//! Usage: `vigil-server` — listens on `VIGIL_LISTEN` (default `0.0.0.0:7514`).
 
 mod ingest;
 mod state;
@@ -31,7 +31,7 @@ async fn main() -> Result<()> {
         .init();
 
     let listen: SocketAddr = std::env::var("VIGIL_LISTEN")
-        .unwrap_or_else(|_| "0.0.0.0:8080".into())
+        .unwrap_or_else(|_| "0.0.0.0:7514".into())
         .parse()
         .context("VIGIL_LISTEN must be host:port")?;
 

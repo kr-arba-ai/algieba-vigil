@@ -1,0 +1,16 @@
+[Unit]
+Description=Algieba Vigil agent (log shipper)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/local/bin/vigil-agent --config /etc/vigil/agent.toml
+Restart=on-failure
+RestartSec=5
+# Reads /var/log/*; runs as root for now. A dedicated user in group adm comes later.
+User=root
+StateDirectory=vigil-agent
+Environment=RUST_LOG=info
+
+[Install]
+WantedBy=multi-user.target

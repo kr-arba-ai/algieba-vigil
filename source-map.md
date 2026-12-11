@@ -1,6 +1,6 @@
 # source-map — Algieba Vigil
 
-최종 확인: 2026-12-11 · 측정 기준: git 추적 파일 44개, 약 2,350줄 (Cargo.lock 제외)
+최종 확인: 2026-12-11 · 측정 기준: git 추적 파일 47개, 약 2,410줄 (Cargo.lock 제외)
 읽지 않는 경로: `target/`, `Cargo.lock`
 
 ## 디렉터리
@@ -14,6 +14,7 @@
 | `crates/vigil-agent/` | 호스트 에이전트 (파일 tail → gzip NDJSON 전송) |
 | `crates/vigil-server/` | 수집 서버 (axum) |
 | `crates/vigil-{store,detect,ai,soar,vuln}/` | 아직 골격(lib.rs 12줄)만 있음 |
+| `deploy/linux/` | 에이전트 설치: `install.sh`, `vigil-agent.service`(systemd), `agent.toml.example` |
 
 ## 파일별
 

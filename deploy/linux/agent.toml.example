@@ -1,0 +1,25 @@
+# /etc/vigil/agent.toml — Linux 호스트용 예시 (개발 단계: 평문 HTTP)
+# hostname = "web-01"          # 생략하면 OS 호스트명
+state_dir = "/var/lib/vigil-agent"
+
+[server]
+url = "http://192.168.1.50:8080"
+insecure_dev = true             # 운영에서는 https + mTLS, 이 줄 삭제
+
+[batch]
+max_lines = 500
+max_wait_ms = 2000
+
+[spool]
+max_mb = 512
+retry_secs = 10
+
+# Debian/Ubuntu: /var/log/auth.log, RHEL 계열: /var/log/secure
+[[source]]
+kind = "linux_auth_log"
+path = "/var/log/auth.log"
+
+# Suricata가 있으면 주석 해제
+# [[source]]
+# kind = "suricata_eve"
+# path = "/var/log/suricata/eve.json"

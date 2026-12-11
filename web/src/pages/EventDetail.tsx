@@ -17,7 +17,7 @@ export const eventTabs = ["overview", "alerts", "logs", "history"] as const;
 export type EventTab = (typeof eventTabs)[number];
 
 export function EventDetailPage() {
-  const { eventId } = useParams({ from: "/events/$eventId" });
+  const { eventId } = useParams({ from: "/_app/events/$eventId" });
   const id = parseEvtId(eventId);
   if (id === null) {
     return (
@@ -33,7 +33,7 @@ export function EventDetailPage() {
 }
 
 function EventDetailView({ id }: { id: number }) {
-  const { tab = "overview" } = useSearch({ from: "/events/$eventId" });
+  const { tab = "overview" } = useSearch({ from: "/_app/events/$eventId" });
   const navigate = useNavigate({ from: "/events/$eventId" });
   const { data: ev, error, isPending } = useEvent(id);
 

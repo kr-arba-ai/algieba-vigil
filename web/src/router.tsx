@@ -1,12 +1,13 @@
 // Route tree (code-based TanStack Router). Search params are validated here so
 // screens and entity links can rely on their types.
 
-import { createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
+import { createRootRoute, createRoute, createRouter, Outlet } from "@tanstack/react-router";
 import type { EventStatus } from "./api/types";
 import { Layout } from "./components/Layout";
 import { type Severity, severities, statuses } from "./lib/format";
 import { EventDetailPage, type EventTab, eventTabs } from "./pages/EventDetail";
 import { EventsPage } from "./pages/Events";
+import { LoginPage } from "./pages/Login";
 import { LogSearchPage, type TimeRange, timeRanges } from "./pages/LogSearch";
 import { NotFound } from "./pages/NotFound";
 import { OverviewPage } from "./pages/Overview";
@@ -17,9 +18,26 @@ const str = (v: unknown): string | undefined => (typeof v === "string" && v.trim
 const oneOf = <T extends string>(v: unknown, list: readonly T[]): T | undefined =>
   list.includes(v as T) ? (v as T) : undefined;
 
-const rootRoute = createRootRoute({ component: Layout, notFoundComponent: NotFound });
+const rootRoute = createRootRoute({ component: Outlet });
 
-const overviewRoute = createRoute({ getParentRoute: () => rootRoute, path: "/", component: OverviewPage });
+export interface LoginSearch {
+  /** Where to go after logging in (same-origin path only). */
+  redirect?: string;
+}
+const loginRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/login",
+  component: LoginPage,
+  validateSearch: (s: Record<string, unknown>): LoginSearch => {
+    const r = str(s.redirect);
+    return { redirect: r && r.startsWith("/") && !r.startsWith("//") ? r : undefined };
+  },
+});
+
+/** Everything behind login shares the sidebar layout. */
+const appRoute = createRoute({ getParentRoute: () => rootRoute, id: "_app", component: Layout, notFoundComponent: NotFound });
+
+const overviewRoute = createRoute({ getParentRoute: () => appRoute, path: "/", component: OverviewPage });
 
 export interface EventsSearch {
   status?: EventStatus | "open";
@@ -30,7 +48,7 @@ export interface EventsSearch {
   owner?: string;
 }
 const eventsRoute = createRoute({
-  getParentRoute: () => rootRoute,
+  getParentRoute: () => appRoute,
   path: "/events",
   component: EventsPage,
   validateSearch: (s: Record<string, unknown>): EventsSearch => ({
@@ -45,7 +63,7 @@ export interface EventDetailSearch {
   tab?: EventTab;
 }
 const eventDetailRoute = createRoute({
-  getParentRoute: () => rootRoute,
+  getParentRoute: () => appRoute,
   path: "/events/$eventId",
   component: EventDetailPage,
   validateSearch: (s: Record<string, unknown>): EventDetailSearch => ({ tab: oneOf(s.tab, eventTabs) }),
@@ -61,7 +79,7 @@ export interface LogsSearch {
   user?: string;
 }
 const logsRoute = createRoute({
-  getParentRoute: () => rootRoute,
+  getParentRoute: () => appRoute,
   path: "/logs",
   component: LogSearchPage,
   validateSearch: (s: Record<string, unknown>): LogsSearch => ({
@@ -75,22 +93,23 @@ const logsRoute = createRoute({
   }),
 });
 
-const settingsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/settings", component: SettingsPage });
+const settingsRoute = createRoute({ getParentRoute: () => appRoute, path: "/settings", component: SettingsPage });
 
 const placeholderRoutes = placeholders.map((p) =>
-  createRoute({ getParentRoute: () => rootRoute, path: p.path, component: () => <PlaceholderPage info={p} /> }),
+  createRoute({ getParentRoute: () => appRoute, path: p.path, component: () => <PlaceholderPage info={p} /> }),
 );
 
 const routeTree = rootRoute.addChildren([
-  overviewRoute,
-  eventsRoute,
-  eventDetailRoute,
-  logsRoute,
-  settingsRoute,
-  ...placeholderRoutes,
+  loginRoute,
+  appRoute.addChildren([overviewRoute, eventsRoute, eventDetailRoute, logsRoute, settingsRoute, ...placeholderRoutes]),
 ]);
 
-export const router = createRouter({ routeTree, defaultPreload: "intent", scrollRestoration: true });
+export const router = createRouter({
+  routeTree,
+  defaultPreload: "intent",
+  scrollRestoration: true,
+  defaultNotFoundComponent: NotFound,
+});
 
 declare module "@tanstack/react-router" {
   interface Register {

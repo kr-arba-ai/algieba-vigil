@@ -33,6 +33,8 @@ pub struct AppState {
     pub store: Store,
     /// `None` when no API key is configured; the AI button then says so.
     pub ai: Option<Arc<dyn Analyzer>>,
+    /// Failed-login counters (memory only; a restart clears them).
+    pub lockout: crate::auth::Lockout,
     pipeline: Arc<Mutex<Pipeline>>,
     batches: Arc<AtomicU64>,
 }
@@ -61,6 +63,7 @@ impl AppState {
         Ok(Self {
             store,
             ai,
+            lockout: Default::default(),
             pipeline: Arc::new(Mutex::new(Pipeline {
                 detectors: vec![
                     Box::new(BruteForce::with_defaults(bruteforce::SSH)),

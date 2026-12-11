@@ -2,10 +2,10 @@
 //! a resolution, add notes. Every change leaves a history line
 //! (`event_activities`).
 //!
-//! There is no login yet, so the request names its `actor`
-//! (default `analyst`).
+//! The actor is the logged-in account; analysts and admins may change
+//! events, viewers may not. The owner must be an active account.
 
-use axum::Json;
+use axum::{Extension, Json};
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use serde::Deserialize;
@@ -13,6 +13,9 @@ use vigil_common::Timestamp;
 use vigil_common::event::{ActivityKind, EventActivity, EventStatus, Resolution};
 use vigil_common::ids::EventId;
 
+use vigil_store::Role;
+
+use crate::auth::{CurrentUser, need};
 use crate::state::AppState;
 use crate::view::{ApiResult, EventDetail, event_detail, parse_event_id, unavailable};
 
@@ -24,23 +27,23 @@ pub struct EventPatch {
     owner: Option<String>,
     /// Required when closing (unless already set).
     resolution: Option<Resolution>,
-    actor: Option<String>,
 }
 
 /// `POST /api/v1/events/{id}/notes`.
 #[derive(Deserialize)]
 pub struct NoteRequest {
     message: String,
-    actor: Option<String>,
 }
 
 pub async fn patch_event(
     State(state): State<AppState>,
+    Extension(me): Extension<CurrentUser>,
     Path(id): Path<String>,
     Json(patch): Json<EventPatch>,
 ) -> ApiResult<EventDetail> {
+    need(&me.user, Role::Analyst)?;
     let id = parse_event_id(&id)?;
-    let actor = actor_name(patch.actor.as_deref());
+    let actor = me.user.login.clone();
     let (base, _) = state
         .store
         .event(id)
@@ -55,9 +58,17 @@ pub async fn patch_event(
     }
     let owner = match patch.owner.as_deref().map(str::trim) {
         Some("") => None,
-        Some(o) => Some(o.to_owned()),
+        Some(o) => Some(o.to_lowercase()),
         None => base.owner.clone(),
     };
+    if owner != base.owner
+        && let Some(o) = &owner
+    {
+        let users = state.store.users().await.map_err(unavailable)?;
+        if !users.iter().any(|u| u.active && &u.login == o) {
+            return Err((StatusCode::BAD_REQUEST, format!("`{o}`은(는) 활성 계정이 아닙니다")));
+        }
+    }
 
     let now = Timestamp::now();
     let mut history = Vec::new();
@@ -93,9 +104,11 @@ pub async fn patch_event(
 
 pub async fn add_note(
     State(state): State<AppState>,
+    Extension(me): Extension<CurrentUser>,
     Path(id): Path<String>,
     Json(req): Json<NoteRequest>,
 ) -> ApiResult<EventDetail> {
+    need(&me.user, Role::Analyst)?;
     let id: EventId = parse_event_id(&id)?;
     let message = req.message.trim();
     if message.is_empty() {
@@ -107,16 +120,12 @@ pub async fn add_note(
     let a = EventActivity {
         event_id: id,
         at: Timestamp::now(),
-        actor: actor_name(req.actor.as_deref()),
+        actor: me.user.login.clone(),
         kind: ActivityKind::Note,
         message: message.to_owned(),
     };
     state.store.add_activity(&a).await.map_err(unavailable)?;
     event_detail(&state, id).await
-}
-
-fn actor_name(a: Option<&str>) -> String {
-    a.map(str::trim).filter(|a| !a.is_empty()).unwrap_or("analyst").to_owned()
 }
 
 fn status_ko(s: EventStatus) -> &'static str {

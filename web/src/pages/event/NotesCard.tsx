@@ -2,11 +2,11 @@ import { useState } from "react";
 import { useAddNote } from "../../api/queries";
 import type { EventDetail } from "../../api/types";
 import { Card, ErrorBox } from "../../components/States";
-import { useAnalyst } from "../../lib/analyst";
+import { hasRole, useUser } from "../../lib/session";
 import { dateTime } from "../../lib/format";
 
 export function NotesCard({ ev }: { ev: EventDetail }) {
-  const me = useAnalyst();
+  const canEdit = hasRole(useUser(), "analyst");
   const add = useAddNote(ev.id);
   const [text, setText] = useState("");
   const notes = ev.activities.filter((a) => a.kind === "note").reverse();
@@ -14,11 +14,13 @@ export function NotesCard({ ev }: { ev: EventDetail }) {
   const submit = () => {
     const message = text.trim();
     if (!message) return;
-    add.mutate({ message, actor: me }, { onSuccess: () => setText("") });
+    add.mutate(message, { onSuccess: () => setText("") });
   };
 
   return (
     <Card title={<>메모 <span className="num ml-1 text-faint">{notes.length}</span></>}>
+      {canEdit ? (
+        <>
       <textarea
         className="ctl h-20 w-full resize-y py-2"
         placeholder="조사 내용, 판단 근거… (Ctrl+Enter로 저장)"
@@ -34,6 +36,10 @@ export function NotesCard({ ev }: { ev: EventDetail }) {
           {add.isPending ? "저장 중…" : "메모 추가"}
         </button>
       </div>
+        </>
+      ) : (
+        <p className="text-[13px] text-muted">조회자 계정은 메모를 남길 수 없습니다.</p>
+      )}
       {notes.length > 0 && (
         <ul className="mt-4 space-y-3 border-t border-line pt-4">
           {notes.map((n, i) => (

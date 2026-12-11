@@ -4,6 +4,7 @@
 //! migrations from `migrations/`.
 
 pub mod agents;
+pub mod auth;
 pub mod logs;
 pub mod meta;
 
@@ -13,6 +14,7 @@ use sqlx::postgres::{PgPool, PgPoolOptions};
 use tracing::info;
 
 pub use agents::AgentRecord;
+pub use auth::{AuditEntry, AuditRow, NewSession, NewUser, Role, User, UserUpdate};
 pub use logs::{LogFilter, LogStats, SourceStats};
 
 #[derive(Debug, thiserror::Error)]

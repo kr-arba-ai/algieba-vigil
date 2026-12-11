@@ -20,7 +20,7 @@ const rangeMs: Record<TimeRange, number | null> = { "15m": 15 * 60e3, "1h": 3600
 const PAGE = 200;
 
 export function LogSearchPage() {
-  const search = useSearch({ from: "/logs" });
+  const search = useSearch({ from: "/_app/logs" });
   const navigate = useNavigate({ from: "/logs" });
   const stats = useStats();
   const range = search.range ?? "24h";

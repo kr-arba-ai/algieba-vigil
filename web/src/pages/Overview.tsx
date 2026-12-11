@@ -9,7 +9,7 @@ import { RiskChip, SeverityDot, StatusBadge } from "../components/Chips";
 import { Entity } from "../components/Entity";
 import { Page, PageHeader } from "../components/Layout";
 import { Card, Empty, ErrorBox, Loading } from "../components/States";
-import { useAnalyst } from "../lib/analyst";
+import { useUser } from "../lib/session";
 import { ago, datasetKo, type Severity, severities, severityKo, severityOf } from "../lib/format";
 import { useNow } from "../lib/useNow";
 import type { EventsSearch } from "../router";
@@ -21,7 +21,7 @@ const SILENT_WARN_MS = 15 * 60_000;
 
 export function OverviewPage() {
   const events = useEvents();
-  const me = useAnalyst();
+  const me = useUser().login;
   const now = useNow();
 
   return (

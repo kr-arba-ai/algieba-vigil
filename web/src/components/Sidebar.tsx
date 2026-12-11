@@ -1,7 +1,8 @@
 // Left navigation: menu groups, theme toggle, collection status card.
 
 import { Link } from "@tanstack/react-router";
-import { useAgents, useStats } from "../api/queries";
+import { useAgents, useLogout, useStats } from "../api/queries";
+import { roleKo, useUser } from "../lib/session";
 import { fmtNum } from "../lib/format";
 import { setTheme, useTheme } from "../lib/theme";
 import { Logo } from "./Logo";
@@ -73,6 +74,7 @@ export function Sidebar() {
       <div className="space-y-3 border-t border-line p-3">
         <ThemeToggle />
         <StatusCard />
+        <UserCard />
       </div>
     </aside>
   );
@@ -125,6 +127,32 @@ function StatusCard() {
         <span className="text-muted">버전</span>
         <span className="font-mono text-[11px] text-faint">{data ? `v${data.version}` : "–"}</span>
       </div>
+    </div>
+  );
+}
+
+function UserCard() {
+  const user = useUser();
+  const logout = useLogout();
+  return (
+    <div className="flex items-center gap-2.5 px-1">
+      <div className="grid size-8 shrink-0 place-items-center rounded-full bg-accent-soft text-[13px] font-bold text-accent">
+        {user.display_name.slice(0, 1).toUpperCase()}
+      </div>
+      <Link to="/settings" className="min-w-0 flex-1 leading-tight hover:text-accent">
+        <div className="truncate text-[13px] font-semibold text-fg">{user.display_name}</div>
+        <div className="truncate text-[11px] text-muted">
+          {user.login} · {roleKo[user.role]}
+        </div>
+      </Link>
+      <button
+        type="button"
+        className="rounded-ctl px-2 py-1 text-xs text-muted hover:bg-surface-2 hover:text-fg-2"
+        disabled={logout.isPending}
+        onClick={() => logout.mutate(undefined, { onSettled: () => window.location.replace("/login") })}
+      >
+        로그아웃
+      </button>
     </div>
   );
 }

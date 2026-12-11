@@ -159,7 +159,6 @@ export interface EventPatch {
   status?: EventStatus;
   owner?: string;
   resolution?: Resolution;
-  actor?: string;
 }
 
 export type Verdict = "malicious" | "suspicious" | "benign";
@@ -205,4 +204,46 @@ export interface AgentView {
   agent?: AgentRecord;
   last_log?: string;
   stale_after_secs: number;
+}
+
+export type Role = "viewer" | "analyst" | "admin";
+
+/** An account as the API returns it (never includes the password hash). */
+export interface User {
+  id: number;
+  login: string;
+  display_name: string;
+  role: Role;
+  active: boolean;
+  created_at: string;
+  password_changed_at: string;
+  last_login_at?: string;
+}
+
+export interface Me {
+  user: User;
+  idle_timeout_secs: number;
+}
+
+export interface AuditRow {
+  at: string;
+  login: string;
+  actor: string;
+  kind: string;
+  ip: string;
+  detail: string;
+}
+
+export interface CreateUser {
+  login: string;
+  display_name?: string;
+  role: Role;
+  password: string;
+}
+
+export interface PatchUser {
+  display_name?: string;
+  role?: Role;
+  active?: boolean;
+  password?: string;
 }

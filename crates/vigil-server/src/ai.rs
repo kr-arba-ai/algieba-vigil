@@ -5,7 +5,7 @@
 //! answer and records it in the event history. The response also returns
 //! exactly what was sent, so the user can see that no raw identifier left.
 
-use axum::Json;
+use axum::{Extension, Json};
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use serde::{Deserialize, Serialize};
@@ -15,6 +15,9 @@ use vigil_common::event::{ActivityKind, EventActivity};
 use vigil_common::ids::{EventId, LogId};
 use vigil_common::module::{AnalysisKind, AnalysisRequest, AnalysisResult, ModelTier, Verdict};
 
+use vigil_store::Role;
+
+use crate::auth::{CurrentUser, need};
 use crate::state::AppState;
 use crate::view::{ApiResult, parse_event_id, unavailable};
 
@@ -24,7 +27,6 @@ const MAX_OUTPUT_TOKENS: u32 = 16_000;
 pub struct AnalyzeRequest {
     /// `fast` (lower effort) or `deep` (default).
     tier: Option<ModelTier>,
-    actor: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -40,9 +42,11 @@ pub struct AnalyzeResponse {
 
 pub async fn analyze_event(
     State(state): State<AppState>,
+    Extension(me): Extension<CurrentUser>,
     Path(id): Path<String>,
     body: Option<Json<AnalyzeRequest>>,
 ) -> ApiResult<AnalyzeResponse> {
+    need(&me.user, Role::Analyst)?;
     let req = body.map(|Json(b)| b).unwrap_or_default();
     let id: EventId = parse_event_id(&id)?;
     let Some(analyzer) = state.ai.clone() else {
@@ -79,7 +83,7 @@ pub async fn analyze_event(
     let activity = EventActivity {
         event_id: id,
         at: Timestamp::now(),
-        actor: req.actor.filter(|a| !a.trim().is_empty()).unwrap_or_else(|| "analyst".into()),
+        actor: me.user.login.clone(),
         kind: ActivityKind::AiAnalysis,
         message: format!("AI 분석 ({}): {} — {}", result.model, verdict_ko(result.verdict), result.summary),
     };

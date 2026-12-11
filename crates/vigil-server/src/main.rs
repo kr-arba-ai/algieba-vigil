@@ -13,9 +13,13 @@
 //! - `ANTHROPIC_API_KEY`: turns on the AI analysis button;
 //!   `VIGIL_AI_MODEL` (default `claude-opus-5-5`)
 //! - `VIGIL_WEB_DIR`: built React UI (default `web/dist`)
+//! - `VIGIL_ADMIN_PASSWORD` (+ `VIGIL_ADMIN_USER`, default `arba`): creates
+//!   the first admin when there are no accounts yet
+//! - `VIGIL_COOKIE_SECURE=1`: mark the session cookie `Secure` (HTTPS only)
 
 mod agents;
 mod ai;
+mod auth;
 mod ingest;
 mod parse;
 mod state;
@@ -29,7 +33,8 @@ use std::sync::Arc;
 use anyhow::{Context, Result};
 use axum::Router;
 use axum::extract::DefaultBodyLimit;
-use axum::routing::{get, post};
+use axum::middleware;
+use axum::routing::{get, patch, post};
 use tracing::info;
 
 use vigil_ai::claude::{ClaudeAnalyzer, ClaudeConfig};
@@ -55,12 +60,14 @@ async fn main() -> Result<()> {
         .context("VIGIL_LISTEN must be host:port")?;
 
     let store = Store::connect(&store_config()?).await.context("connecting storage")?;
+    auth::bootstrap(&store).await.context("creating the first admin")?;
+    auth::spawn_session_pruner(store.clone());
     let app = router(AppState::new(store, analyzer()?).await.context("restoring detection state")?);
     let listener = tokio::net::TcpListener::bind(listen)
         .await
         .with_context(|| format!("binding {listen}"))?;
     info!(%listen, "vigil-server listening (dev mode: plain HTTP)");
-    axum::serve(listener, app)
+    axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>())
         .with_graceful_shutdown(async {
             let _ = tokio::signal::ctrl_c().await;
             info!("shutting down");
@@ -94,11 +101,14 @@ fn analyzer() -> Result<Option<Arc<dyn Analyzer>>> {
 }
 
 fn router(state: AppState) -> Router {
-    let api = Router::new()
-        .route("/legacy", get(view::legacy_page))
-        .route("/healthz", get(|| async { "ok" }))
-        .route("/api/v1/ingest", post(ingest::ingest))
-        .route("/api/v1/heartbeat", post(agents::heartbeat))
+    // Behind login. Role checks happen in the handlers.
+    let protected = Router::new()
+        .route("/api/v1/auth/logout", post(auth::logout))
+        .route("/api/v1/auth/me", get(auth::me))
+        .route("/api/v1/auth/password", post(auth::change_password))
+        .route("/api/v1/auth/audit", get(auth::audit_log))
+        .route("/api/v1/users", get(auth::list_users).post(auth::create_user))
+        .route("/api/v1/users/{id}", patch(auth::patch_user))
         .route("/api/v1/agents", get(agents::agents))
         .route("/api/v1/stats", get(view::stats))
         .route("/api/v1/logs", get(view::logs))
@@ -108,6 +118,17 @@ fn router(state: AppState) -> Router {
         .route("/api/v1/events/{id}", get(view::event).patch(triage::patch_event))
         .route("/api/v1/events/{id}/logs", get(view::event_logs))
         .route("/api/v1/events/{id}/notes", post(triage::add_note))
-        .route("/api/v1/events/{id}/ai-analysis", post(ai::analyze_event));
-    web::with_ui(api).layer(DefaultBodyLimit::max(MAX_BODY_BYTES)).with_state(state)
+        .route("/api/v1/events/{id}/ai-analysis", post(ai::analyze_event))
+        .route_layer(middleware::from_fn_with_state(state.clone(), auth::require_auth));
+
+    // Open: agents (mTLS later), health, the login itself, the old page
+    // (its API calls still need a session).
+    let open = Router::new()
+        .route("/healthz", get(|| async { "ok" }))
+        .route("/legacy", get(view::legacy_page))
+        .route("/api/v1/ingest", post(ingest::ingest))
+        .route("/api/v1/heartbeat", post(agents::heartbeat))
+        .route("/api/v1/auth/login", post(auth::login));
+
+    web::with_ui(protected.merge(open)).layer(DefaultBodyLimit::max(MAX_BODY_BYTES)).with_state(state)
 }

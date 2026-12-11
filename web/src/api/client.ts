@@ -5,6 +5,11 @@
 import type {
   AgentView,
   AiAnalysis,
+  AuditRow,
+  CreateUser,
+  Me,
+  PatchUser,
+  User,
   AlertRow,
   EventDetail,
   EventPatch,
@@ -36,6 +41,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   } catch (e) {
     throw new ApiError("network", e instanceof Error ? e.message : String(e));
   }
+  if (res.status === 204) return undefined as T;
   if (!res.ok) {
     const text = (await res.text().catch(() => "")).trim();
     throw new ApiError("http", text || `HTTP ${res.status}`, res.status);
@@ -63,8 +69,21 @@ export const api = {
   logs: (q: LogQuery) => request<LogRecord[]>(`/logs${qs({ ...q })}`),
   patchEvent: (id: number, patch: EventPatch) =>
     request<EventDetail>(`/events/${id}`, { method: "PATCH", body: JSON.stringify(patch) }),
-  addNote: (id: number, message: string, actor: string) =>
-    request<EventDetail>(`/events/${id}/notes`, { method: "POST", body: JSON.stringify({ message, actor }) }),
-  analyze: (id: number, actor: string) =>
-    request<AiAnalysis>(`/events/${id}/ai-analysis`, { method: "POST", body: JSON.stringify({ actor }) }),
+  addNote: (id: number, message: string) =>
+    request<EventDetail>(`/events/${id}/notes`, { method: "POST", body: JSON.stringify({ message }) }),
+  analyze: (id: number) => request<AiAnalysis>(`/events/${id}/ai-analysis`, { method: "POST", body: "{}" }),
+
+  login: (login: string, password: string) =>
+    request<Me>("/auth/login", { method: "POST", body: JSON.stringify({ login, password }) }),
+  logout: () => request<void>("/auth/logout", { method: "POST", body: "{}" }),
+  me: () => request<Me>("/auth/me"),
+  changePassword: (current: string, next: string) =>
+    request<void>("/auth/password", { method: "POST", body: JSON.stringify({ current, new: next }) }),
+  audit: () => request<AuditRow[]>("/auth/audit"),
+  users: () => request<User[]>("/users"),
+  createUser: (u: CreateUser) => request<User>("/users", { method: "POST", body: JSON.stringify(u) }),
+  patchUser: (id: number, p: PatchUser) => request<User>(`/users/${id}`, { method: "PATCH", body: JSON.stringify(p) }),
 };
+
+/** True for "not logged in" (session missing or expired). */
+export const isUnauthorized = (e: unknown) => e instanceof ApiError && e.status === 401;

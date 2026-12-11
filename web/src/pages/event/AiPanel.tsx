@@ -4,7 +4,7 @@
 import { useAnalyze } from "../../api/queries";
 import type { AiAnalysis, EventDetail, Verdict } from "../../api/types";
 import { Card, ErrorBox } from "../../components/States";
-import { useAnalyst } from "../../lib/analyst";
+import { hasRole, useUser } from "../../lib/session";
 import { dateTime, fmtNum, verdictKo } from "../../lib/format";
 
 const verdictClass: Record<Verdict, string> = {
@@ -14,7 +14,7 @@ const verdictClass: Record<Verdict, string> = {
 };
 
 export function AiPanel({ ev }: { ev: EventDetail }) {
-  const me = useAnalyst();
+  const canRun = hasRole(useUser(), "analyst");
   const analyze = useAnalyze(ev.id);
   const past = ev.activities.filter((a) => a.kind === "ai_analysis").reverse();
 
@@ -22,9 +22,11 @@ export function AiPanel({ ev }: { ev: EventDetail }) {
     <Card
       title="AI 분석"
       actions={
-        <button type="button" className="btn-primary" disabled={analyze.isPending} onClick={() => analyze.mutate(me)}>
-          {analyze.isPending ? "분석 중…" : analyze.data ? "다시 분석" : "AI로 분석하기"}
-        </button>
+        canRun && (
+          <button type="button" className="btn-primary" disabled={analyze.isPending} onClick={() => analyze.mutate()}>
+            {analyze.isPending ? "분석 중…" : analyze.data ? "다시 분석" : "AI로 분석하기"}
+          </button>
+        )
       }
     >
       {analyze.isPending && (

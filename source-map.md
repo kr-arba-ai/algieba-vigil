@@ -1,6 +1,6 @@
 # source-map — Algieba Vigil
 
-최종 확인: 2026-12-12 · 측정 기준: git 추적 파일 130개, 약 10540줄 (Cargo.lock, web/package-lock.json 제외)
+최종 확인: 2026-12-12 · 측정 기준: git 추적 파일 138개, 약 12063줄 (Cargo.lock, web/package-lock.json 제외)
 읽지 않는 경로: `target/`, `Cargo.lock`, `web/node_modules/`, `web/dist/`, `web/package-lock.json`
 
 ## 디렉터리
@@ -63,7 +63,8 @@
 ### vigil-server/src
 | 파일 | 용도 · 핵심 심볼 |
 |---|---|
-| `main.rs` | 진입점, `VIGIL_LISTEN`·`VIGIL_PG_URL`·`VIGIL_CH_*` 환경 변수, `router()` |
+| `main.rs` | 진입점, `VIGIL_LISTEN`·`VIGIL_PG_URL`·`VIGIL_CH_*`·`VIGIL_ADMIN_*` 환경 변수, `router()`(로그인 필요 / 공개 경로 분리) |
+| `auth.rs` | 로그인·로그아웃·세션 쿠키(`vigil_session`, 토큰 SHA-256만 저장), `require_auth` 미들웨어 → `CurrentUser`, `need(Role)`, `Lockout`(5회/15분 → 5분 차단), 계정 API, `bootstrap()`(첫 관리자), 세션 정리 |
 | `ingest.rs` | `ingest()`: gzip NDJSON → `RawLog` 검증, 4xx/2xx 규칙 |
 | `parse/mod.rs` | `normalize()`: `RawLog` → `LogRecord`, BOM 제거, 못 읽은 줄도 보관 |
 | `parse/linux_auth.rs` | auth.log: syslog 머리(RFC3339/고전), sshd 실패·성공, sudo |
@@ -72,7 +73,7 @@
 | `state.rs` | `AppState`: `Store` + 탐지 파이프라인(`Detector`, `EventGrouper`), `ingest()`(로그 저장 실패 시 503, 생성·알림 추가 이력), `apply_to_event()`, 시작 시 열린 이벤트 복원 |
 | `agents.rs` | `heartbeat()` 저장, `agents()`: 하트비트 기준 상태 `online/offline/no_heartbeat` + 마지막 로그 시각 |
 | `ai.rs` | `POST /api/v1/events/{id}/ai-analysis`: 문맥 → 가명 → Claude → 복원 → 이력(`AiAnalysis`), 보낸 내용·대응표 반환. 키 없으면 503 |
-| `triage.rs` | 이벤트 처리: `patch_event`(상태·담당자·판정, 종료엔 판정 필수), `add_note`, 변경마다 이력 기록 |
+| `triage.rs` | 이벤트 처리: `patch_event`(상태·담당자·판정, 종료엔 판정 필수, 담당자는 활성 계정), `add_note`, 작업자 = 로그인 계정, 분석가 이상 |
 | `web.rs` | `with_ui()`: `web/dist`(`VIGIL_WEB_DIR`) 정적 서빙 + SPA 폴백(index.html), `/assets` 장기 캐시, 없는 `/api/*`는 404 |
 | `view.rs` | `stats`(+`logs_last_5m`, `version`)`/logs`(q·dataset·user·since·until)`/alerts/alerts_hourly/events/event/event_logs/legacy_page`, `EventView`(위험도 라벨 "40 중간", 출발지/목적지 IP 구분), `event_detail()`(알림·이력 포함), DB 오류 시 503 |
 | `page.html` | 예전 확인용 화면, `/legacy`에서만 (카드·이벤트·알림·호스트·로그+필터, 이벤트 상세·처리 패널, AI로 분석하기 버튼·결과·보낸 내용), `include_str!` |
@@ -98,24 +99,28 @@
 |---|---|
 | `src/lib.rs` | `Store::connect()`(마이그레이션·DDL 적용), `StoreConfig`, `StoreError` |
 | `src/logs.rs` | ClickHouse `logs`: `insert_logs()`, `logs(LogFilter)`(정확 일치 + 원본 부분 문자열 + 시간 범위), `logs_by_ids()`, `log_stats()` |
+| `src/auth.rs` | PostgreSQL `users`·`sessions`·`auth_audit`: `Role`, `User`, `create_user/update_user/user_for_login`, `session_user/touch/delete`, `audit/audit_log` |
 | `src/agents.rs` | PostgreSQL `agents`: `record_heartbeat()`(업서트), `agents()` → `AgentRecord` |
 | `src/meta.rs` | PostgreSQL: `save_event/save_alert`(업서트), `update_event()`, `add_activity/activities`, `alerts/events/event`, `recent_open_events()`, `alerts_per_hour()`, `meta_counts()` |
 | `schema/clickhouse.sql` | `logs` 테이블 (MergeTree, 일 파티션, TTL) |
 | `migrations/0001_alerts_events.sql` | `events`, `alerts` 테이블 (sqlx 마이그레이션) |
 | `migrations/0002_event_activities.sql` | `event_activities` 이력 테이블 |
 | `migrations/0003_agents.sql` | `agents` 에이전트 목록·마지막 하트비트 |
+| `migrations/0004_auth.sql` | `users`(argon2id), `sessions`(토큰 해시), `auth_audit` |
 
 ### web/src
 | 파일 | 용도 · 핵심 심볼 |
 |---|---|
 | `main.tsx` | 폰트(@fontsource) 로드, QueryClient·Router 마운트 |
-| `router.tsx` | 라우트 트리, 검색 파라미터 타입(`EventsSearch`, `LogsSearch`, `EventDetailSearch`) |
+| `router.tsx` | 라우트 트리(`/login` + 레이아웃 `_app` 아래 화면들), 검색 파라미터 타입 |
 | `styles.css` | 라이트/다크 CSS 변수 → Tailwind 색 이름(`bg-surface`, `text-muted` …), `.card/.ctl/.btn` |
 | `api/types.ts` · `client.ts` | 서버 JSON 타입, `api.*` 호출, `ApiError`(network/http) |
 | `api/queries.ts` · `queryClient.ts` | 쿼리 키·폴링(`POLL_MS` 5초)·변경 훅 |
 | `api/connection.ts` | 연속 실패 수 추적, 3회부터 "연결 끊김" (`FAIL_THRESHOLD`) |
 | `lib/format.ts` | 시간·위험도 라벨(`severityOf`)·한국어 라벨 |
-| `lib/theme.ts` · `analyst.ts` · `useNow.ts` | 테마(`vigil-theme`), 분석가 이름(`vigil-analyst`), 현재 시각 |
+| `lib/theme.ts` · `useNow.ts` | 테마(`vigil-theme`), 현재 시각 |
+| `lib/session.tsx` | `UserContext`, `useUser()`, `hasRole()`, `roleKo` |
+| `components/AuthGate.tsx` | `/auth/me` 확인, 401이면 `/login?redirect=`로 전체 이동 |
 | `components/Sidebar.tsx` | 메뉴 그룹, 테마 토글, 에이전트·수집 상태 카드 |
 | `components/Layout.tsx` | `Layout`, `PageHeader`, `Page` |
 | `components/Entity.tsx` | 엔터티 피벗 메뉴(로그 검색·관련 이벤트·복사), `EntityList` |
@@ -125,17 +130,24 @@
 | `pages/Events.tsx` | 이벤트 목록·필터(상태·위험도·엔터티·담당자), `FilterChip` |
 | `pages/EventDetail.tsx` + `pages/event/*` | 상세 4탭: 개요(`TriageCard`, `NotesCard`, `AiPanel`), 알림, 로그, 이력 |
 | `pages/LogSearch.tsx` | 로그 검색(문자열·기간·호스트·소스·동작·IP·사용자) |
-| `pages/Placeholder.tsx` · `Settings.tsx` · `NotFound.tsx` | 준비 중 화면들, 분석가 이름 설정 |
+| `pages/Login.tsx` | 로그인 화면 |
+| `pages/Settings.tsx` + `pages/settings/*` | 내 계정·비밀번호 변경, 계정 관리·인증 기록(관리자) |
+| `pages/Placeholder.tsx` · `NotFound.tsx` | 준비 중 화면들, 없는 주소 |
 
 ## 라우트 (vigil-server)
+
+`(공개)`, `/healthz`, `/legacy`, 정적 파일 외의 `/api/v1/*`는 로그인 세션이 필요합니다(없으면 401).
 
 | 메서드 · 경로 | 처리 |
 |---|---|
 | `GET /*` (API 외) | 웹 UI (`web/dist`, SPA 폴백) |
 | `GET /legacy` | 예전 확인용 HTML |
 | `GET /healthz` | `ok` |
-| `POST /api/v1/ingest` | `ingest::ingest` |
-| `POST /api/v1/heartbeat` | `agents::heartbeat` (204) |
+| (공개) `POST /api/v1/auth/login` | `auth::login` → 쿠키 |
+| `POST /api/v1/auth/logout` · `GET /auth/me` · `POST /auth/password` · `GET /auth/audit`(관리자) | `auth::*` |
+| `GET·POST /api/v1/users`, `PATCH /api/v1/users/{id}`(관리자) | `auth::list_users/create_user/patch_user` |
+| (공개) `POST /api/v1/ingest` | `ingest::ingest` |
+| (공개) `POST /api/v1/heartbeat` | `agents::heartbeat` (204) |
 | `GET /api/v1/agents` | `agents::agents` (하트비트 기준 상태) |
 | `GET /api/v1/stats` | `view::stats` |
 | `GET /api/v1/logs?limit=N&q=&action=&source_ip=&host=&dataset=&user=&since=&until=` | `view::logs` (정규화 로그, 최신순, 최대 1000) |
@@ -161,6 +173,7 @@
 | 이벤트 묶기·위험도 | `vigil-detect/src/group.rs` |
 | 이벤트 처리(상태·담당·메모) | `vigil-server/src/triage.rs` |
 | 웹 화면 | `web/src/router.tsx` → `web/src/pages/*`; 개발은 `cd web; npm run dev` (5173 → 7514 프록시) |
+| 로그인·권한 | `vigil-server/src/auth.rs`, `vigil-store/src/auth.rs`, `web/src/components/AuthGate.tsx` |
 | 화면용 API 추가 | `vigil-server/src/view.rs` → `web/src/api/client.ts`, `types.ts`, `queries.ts` |
 | 에이전트 배포 (Linux) | `deploy/build-agent.ps1` → `deploy/install-agent.ps1 ubuntu@<host>` |
 | Suricata 센서 설정 | `deploy/linux/suricata/configure.sh <iface> <home_net>` (대상 호스트에서 sudo) |

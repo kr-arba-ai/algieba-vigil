@@ -37,7 +37,7 @@ function matches(e: EventView, s: EventsSearch, text: string): boolean {
 }
 
 export function EventsPage() {
-  const search = useSearch({ from: "/events" });
+  const search = useSearch({ from: "/_app/events" });
   const navigate = useNavigate({ from: "/events" });
   const { data, error, isPending } = useEvents();
   const [text, setText] = useState("");

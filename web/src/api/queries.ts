@@ -3,9 +3,12 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client";
 import { POLL_MS } from "./queryClient";
-import type { EventDetail, EventPatch, LogQuery } from "./types";
+import type { CreateUser, EventDetail, EventPatch, LogQuery, PatchUser } from "./types";
 
 export const keys = {
+  me: ["me"] as const,
+  users: ["users"] as const,
+  audit: ["auth", "audit"] as const,
   stats: ["stats"] as const,
   agents: ["agents"] as const,
   events: ["events"] as const,
@@ -53,7 +56,7 @@ export function usePatchEvent(id: number) {
 export function useAddNote(id: number) {
   const onSuccess = useEventUpdate();
   return useMutation({
-    mutationFn: ({ message, actor }: { message: string; actor: string }) => api.addNote(id, message, actor),
+    mutationFn: (message: string) => api.addNote(id, message),
     onSuccess,
   });
 }
@@ -61,7 +64,58 @@ export function useAddNote(id: number) {
 export function useAnalyze(id: number) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (actor: string) => api.analyze(id, actor),
+    mutationFn: () => api.analyze(id),
     onSuccess: () => void qc.invalidateQueries({ queryKey: keys.event(id) }),
+  });
+}
+
+// ---------- accounts ----------
+
+export const useMe = () => useQuery({ queryKey: keys.me, queryFn: api.me, staleTime: 60_000, refetchInterval: 5 * 60_000 });
+
+export const useUsers = () => useQuery({ queryKey: keys.users, queryFn: api.users, staleTime: 30_000 });
+
+export const useAudit = (enabled: boolean) => useQuery({ queryKey: keys.audit, queryFn: api.audit, enabled });
+
+export function useLogin() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ login, password }: { login: string; password: string }) => api.login(login, password),
+    onSuccess: (me) => qc.setQueryData(keys.me, me),
+  });
+}
+
+export function useLogout() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: api.logout,
+    // Drop every cached screen so the next user sees nothing of this one.
+    onSettled: () => qc.clear(),
+  });
+}
+
+export const useChangePassword = () =>
+  useMutation({ mutationFn: ({ current, next }: { current: string; next: string }) => api.changePassword(current, next) });
+
+export function useCreateUser() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (u: CreateUser) => api.createUser(u),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: keys.users });
+      void qc.invalidateQueries({ queryKey: keys.audit });
+    },
+  });
+}
+
+export function usePatchUser() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, patch }: { id: number; patch: PatchUser }) => api.patchUser(id, patch),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: keys.users });
+      void qc.invalidateQueries({ queryKey: keys.audit });
+      void qc.invalidateQueries({ queryKey: keys.me });
+    },
   });
 }

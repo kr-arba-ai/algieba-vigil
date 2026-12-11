@@ -1,11 +1,13 @@
-//! vigil-server: receives logs from agents.
+//! vigil-server: receives logs from agents, normalizes them, runs detection
+//! and groups alerts into events.
 //!
-//! Phase 1 (dev): plain HTTP, logs kept in memory only. Storage (ClickHouse),
-//! parsing and mTLS come later.
+//! Phase 1 (dev): plain HTTP, everything kept in memory only. Storage
+//! (ClickHouse, Postgres) and mTLS come later.
 //!
 //! Usage: `vigil-server` — listens on `VIGIL_LISTEN` (default `0.0.0.0:7514`).
 
 mod ingest;
+mod parse;
 mod state;
 mod view;
 
@@ -56,6 +58,9 @@ fn router(state: AppState) -> Router {
         .route("/api/v1/ingest", post(ingest::ingest))
         .route("/api/v1/stats", get(view::stats))
         .route("/api/v1/logs", get(view::logs))
+        .route("/api/v1/alerts", get(view::alerts))
+        .route("/api/v1/events", get(view::events))
+        .route("/api/v1/events/{id}", get(view::event))
         .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
         .with_state(state)
 }

@@ -1686,6 +1686,10 @@ dependencies = [
 [[package]]
 name = "vigil-detect"
 version = "0.1.0"
+dependencies = [
+ "jiff",
+ "vigil-common",
+]
 
 [[package]]
 name = "vigil-server"
@@ -1701,6 +1705,7 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "vigil-common",
+ "vigil-detect",
 ]
 
 [[package]]

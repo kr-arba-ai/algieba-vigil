@@ -1,14 +1,19 @@
-pub fn add(left: u64, right: u64) -> u64 {
-    left + right
-}
+//! Detection: rules that turn normalized logs into alerts, and the grouping
+//! step that turns alerts into events.
+//!
+//! - [`ssh::SshBruteForce`]: threshold rule on failed SSH logons per source IP,
+//!   plus the "brute force then success" follow-up alert.
+//! - [`group::EventGrouper`]: alerts with the same `group_key` inside the
+//!   grouping window join one [`vigil_common::event::Event`].
+//!
+//! Sigma rules (rsigma) will plug in behind the same `Detector` trait later.
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+pub mod group;
+pub mod ssh;
 
-    #[test]
-    fn it_works() {
-        let result = add(2, 2);
-        assert_eq!(result, 4);
-    }
+use vigil_common::Timestamp;
+
+/// Whole seconds from `a` to `b` (negative if `b` is earlier).
+pub(crate) fn secs_between(a: Timestamp, b: Timestamp) -> i64 {
+    b.as_second() - a.as_second()
 }

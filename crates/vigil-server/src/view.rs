@@ -1,58 +1,99 @@
-//! Read endpoints for checking ingest by eye: JSON stats, recent logs, and a
-//! small auto-refreshing HTML page. Temporary until the React UI exists.
+//! Read endpoints: JSON for stats, logs, alerts and events, and a small
+//! auto-refreshing HTML page. Temporary until the React UI exists.
+//!
+//! Terms on screen: 로그 = log records, 알림 = alerts, 이벤트 = events.
 
 use axum::Json;
-use axum::extract::{Query, State};
+use axum::extract::{Path, Query, State};
+use axum::http::StatusCode;
 use axum::response::Html;
-use serde::Deserialize;
-use vigil_common::raw::RawLog;
+use serde::{Deserialize, Serialize};
+use vigil_common::entity::Entity;
+use vigil_common::event::Event;
+use vigil_common::ids::EventId;
+use vigil_common::log::LogRecord;
 
-use crate::state::{AppState, Stats};
+use crate::state::{AlertRow, AppState, LogFilter, Stats};
 
 #[derive(Deserialize)]
 pub struct LogsQuery {
     limit: Option<usize>,
+    /// `event.action`, e.g. `logon-failed`.
+    action: Option<String>,
+    source_ip: Option<String>,
+    /// `host.name`.
+    host: Option<String>,
+}
+
+#[derive(Deserialize)]
+pub struct LimitQuery {
+    limit: Option<usize>,
+}
+
+/// An event with the values the list screen shows precomputed.
+#[derive(Serialize)]
+pub struct EventView {
+    #[serde(flatten)]
+    event: Event,
+    risk_score: u8,
+    /// "62 높음".
+    risk_label: String,
+    source_ips: Vec<String>,
+    user_names: Vec<String>,
+    hosts: Vec<String>,
+    alert_count: usize,
+}
+
+impl From<Event> for EventView {
+    fn from(event: Event) -> Self {
+        let score = event.score();
+        let pick = |f: fn(&Entity) -> Option<String>| -> Vec<String> {
+            event.entities.iter().filter_map(|e| f(&e.entity)).collect()
+        };
+        Self {
+            risk_score: score.value(),
+            risk_label: format!("{} {}", score.value(), score.severity().label_ko()),
+            source_ips: pick(|e| matches!(e, Entity::Ip(_)).then(|| e.to_string())),
+            user_names: pick(|e| matches!(e, Entity::User(_)).then(|| e.to_string())),
+            hosts: pick(|e| matches!(e, Entity::Host(_)).then(|| e.to_string())),
+            alert_count: event.alert_ids.len(),
+            event,
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct EventDetail {
+    #[serde(flatten)]
+    event: EventView,
+    alerts: Vec<AlertRow>,
 }
 
 pub async fn stats(State(state): State<AppState>) -> Json<Stats> {
     Json(state.stats())
 }
 
-pub async fn logs(State(state): State<AppState>, Query(q): Query<LogsQuery>) -> Json<Vec<RawLog>> {
-    Json(state.recent(q.limit.unwrap_or(100).min(1_000)))
+pub async fn logs(State(state): State<AppState>, Query(q): Query<LogsQuery>) -> Json<Vec<LogRecord>> {
+    let nonempty = |s: Option<String>| s.filter(|v| !v.trim().is_empty()).map(|v| v.trim().to_owned());
+    let filter = LogFilter { action: nonempty(q.action), source_ip: nonempty(q.source_ip), host: nonempty(q.host) };
+    Json(state.recent(q.limit.unwrap_or(100).min(1_000), &filter))
+}
+
+pub async fn alerts(State(state): State<AppState>, Query(q): Query<LimitQuery>) -> Json<Vec<AlertRow>> {
+    Json(state.alerts(q.limit.unwrap_or(100).min(1_000)))
+}
+
+pub async fn events(State(state): State<AppState>) -> Json<Vec<EventView>> {
+    Json(state.events().into_iter().map(EventView::from).collect())
+}
+
+/// Accepts `EVT-0001` or `1`.
+pub async fn event(State(state): State<AppState>, Path(id): Path<String>) -> Result<Json<EventDetail>, StatusCode> {
+    let id: EventId = id.parse().map_err(|_| StatusCode::BAD_REQUEST)?;
+    let (event, alerts) = state.event(id).ok_or(StatusCode::NOT_FOUND)?;
+    Ok(Json(EventDetail { event: event.into(), alerts }))
 }
 
 pub async fn page() -> Html<&'static str> {
-    Html(PAGE)
+    Html(include_str!("page.html"))
 }
-
-const PAGE: &str = r#"<!DOCTYPE html>
-<html lang="ko"><head><meta charset="utf-8"><title>Vigil 수집 서버</title>
-<style>
-body{font-family:system-ui,sans-serif;margin:24px;color:#1f2328;background:#fff}
-h1{font-size:20px}h2{font-size:15px;margin-top:24px}
-table{border-collapse:collapse;width:100%;font-size:13px}
-th,td{border-bottom:1px solid #d0d7de;padding:6px 8px;text-align:left;vertical-align:top}
-th{background:#f6f8fa}td.p{font-family:ui-monospace,monospace;white-space:pre-wrap;word-break:break-all}
-.k{display:inline-block;margin-right:24px}.k b{font-size:22px;display:block}
-</style></head><body>
-<h1>Algieba Vigil · 수집 서버 (dev)</h1>
-<div><span class="k">총 로그<b id="tl">-</b></span><span class="k">배치<b id="tb">-</b></span><span class="k">갱신<b id="ts">-</b></span></div>
-<h2>호스트 / 소스</h2>
-<table><thead><tr><th>호스트</th><th>데이터셋</th><th>건수</th><th>마지막 수신</th><th>에이전트 ID</th></tr></thead><tbody id="src"></tbody></table>
-<h2>최근 로그 (50건)</h2>
-<table><thead><tr><th>수집 시각</th><th>호스트</th><th>데이터셋</th><th>원문</th></tr></thead><tbody id="logs"></tbody></table>
-<script>
-const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const ds={windows_event_log:'windows.eventlog',journald:'linux.journald',linux_auth_log:'linux.auth',suricata_eve:'suricata.eve',syslog:'syslog'};
-async function tick(){
- try{
-  const s=await (await fetch('/api/v1/stats')).json();
-  tl.textContent=s.total_logs;tb.textContent=s.total_batches;ts.textContent=new Date().toLocaleTimeString();
-  src.innerHTML=s.sources.map(x=>`<tr><td>${esc(x.hostname)}</td><td>${x.dataset}</td><td>${x.count}</td><td>${esc(x.last_seen)}</td><td>${esc(x.agent_id)}</td></tr>`).join('');
-  const l=await (await fetch('/api/v1/logs?limit=50')).json();
-  logs.innerHTML=l.map(x=>`<tr><td>${esc(x.collected_at)}</td><td>${esc(x.hostname)}</td><td>${ds[x.source]||x.source}</td><td class="p">${esc(x.payload)}</td></tr>`).join('');
- }catch(e){ts.textContent='연결 끊김'}
-}
-tick();setInterval(tick,2000);
-</script></body></html>"#;

@@ -3,4 +3,8 @@ name = "vigil-detect"
 version.workspace = true
 edition.workspace = true
 
+description = "Detection: threshold/sequence rules and alert-to-event grouping"
+
 [dependencies]
+vigil-common = { path = "../vigil-common" }
+jiff.workspace = true

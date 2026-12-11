@@ -6,10 +6,10 @@ use sqlx::Row;
 use sqlx::postgres::PgRow;
 use sqlx::types::Json;
 use vigil_common::alert::Alert;
-use vigil_common::event::Event;
+use vigil_common::event::{Event, EventActivity};
 use vigil_common::ids::EventId;
 
-use crate::{Result, Store, ts_text};
+use crate::{Result, Store, StoreError, ts_text};
 
 #[derive(Debug, Clone, Copy, Default, serde::Serialize)]
 pub struct MetaCounts {
@@ -32,7 +32,7 @@ impl Store {
         )
         .bind(event.id.0 as i64)
         .bind(&event.title)
-        .bind(serde_json::to_value(event.status)?.as_str().unwrap_or_default().to_owned())
+        .bind(enum_text(&event.status)?)
         .bind(event.score().value() as i16)
         .bind(group_key)
         .bind(ts_text(event.first_seen))
@@ -57,7 +57,7 @@ impl Store {
         .bind(alert.id.0)
         .bind(event_id.0 as i64)
         .bind(&alert.rule.id.0)
-        .bind(serde_json::to_value(alert.rule.level)?.as_str().unwrap_or_default().to_owned())
+        .bind(enum_text(&alert.rule.level)?)
         .bind(&alert.group_key)
         .bind(ts_text(alert.detected_at))
         .bind(ts_text(alert.first_seen))
@@ -66,6 +66,62 @@ impl Store {
         .execute(&self.pg)
         .await?;
         Ok(())
+    }
+
+    /// Writes an analyst's change (status, owner, resolution) to an existing
+    /// event. Unlike [`Store::save_event`] it never inserts.
+    pub async fn update_event(&self, event: &Event) -> Result<bool> {
+        let done = sqlx::query(
+            "UPDATE events SET status = $2, risk_score = $3, updated_at = $4::timestamptz, doc = $5
+             WHERE id = $1 AND updated_at <= $4::timestamptz",
+        )
+        .bind(event.id.0 as i64)
+        .bind(enum_text(&event.status)?)
+        .bind(event.score().value() as i16)
+        .bind(ts_text(event.updated_at))
+        .bind(Json(event))
+        .execute(&self.pg)
+        .await?;
+        Ok(done.rows_affected() == 1)
+    }
+
+    pub async fn add_activity(&self, a: &EventActivity) -> Result<()> {
+        sqlx::query(
+            "INSERT INTO event_activities (event_id, at, actor, kind, message)
+             VALUES ($1, $2::timestamptz, $3, $4, $5)",
+        )
+        .bind(a.event_id.0 as i64)
+        .bind(ts_text(a.at))
+        .bind(&a.actor)
+        .bind(enum_text(&a.kind)?)
+        .bind(&a.message)
+        .execute(&self.pg)
+        .await?;
+        Ok(())
+    }
+
+    /// Oldest first.
+    pub async fn activities(&self, id: EventId) -> Result<Vec<EventActivity>> {
+        let rows = sqlx::query(
+            "SELECT to_json(at)#>>'{}' AS at, actor, kind, message FROM event_activities
+             WHERE event_id = $1 ORDER BY at, id",
+        )
+        .bind(id.0 as i64)
+        .fetch_all(&self.pg)
+        .await?;
+        rows.iter()
+            .map(|r| {
+                let at: String = r.try_get("at")?;
+                let kind: String = r.try_get("kind")?;
+                Ok(EventActivity {
+                    event_id: id,
+                    at: at.parse().map_err(|e| StoreError::Data(format!("activity time `{at}`: {e}")))?,
+                    actor: r.try_get("actor")?,
+                    kind: serde_json::from_value(serde_json::Value::String(kind))?,
+                    message: r.try_get("message")?,
+                })
+            })
+            .collect()
     }
 
     /// Newest first, with the event each alert belongs to.
@@ -146,4 +202,12 @@ fn alert_row(r: PgRow) -> Result<(Alert, EventId)> {
 
 fn event_doc(r: &PgRow) -> Result<Event> {
     Ok(r.try_get::<Json<Event>, _>("doc")?.0)
+}
+
+/// The serde name of a unit enum variant (`"closed"`, `"high"`).
+fn enum_text<T: serde::Serialize>(v: &T) -> Result<String> {
+    match serde_json::to_value(v)? {
+        serde_json::Value::String(s) => Ok(s),
+        other => Err(StoreError::Data(format!("expected a unit variant, got {other}"))),
+    }
 }

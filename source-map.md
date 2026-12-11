@@ -1,6 +1,6 @@
 # source-map — Algieba Vigil
 
-최종 확인: 2026-12-11 · 측정 기준: git 추적 파일 63개, 약 4495줄 (Cargo.lock 제외)
+최종 확인: 2026-12-11 · 측정 기준: git 추적 파일 65개, 약 4828줄 (Cargo.lock 제외)
 읽지 않는 경로: `target/`, `Cargo.lock`
 
 ## 디렉터리
@@ -57,15 +57,16 @@
 | `ingest.rs` | `ingest()`: gzip NDJSON → `RawLog` 검증, 4xx/2xx 규칙 |
 | `parse/mod.rs` | `normalize()`: `RawLog` → `LogRecord`, BOM 제거, 못 읽은 줄도 보관 |
 | `parse/linux_auth.rs` | auth.log: syslog 머리(RFC3339/고전), sshd 실패·성공, sudo |
-| `state.rs` | `AppState`: `Store` + 탐지 파이프라인(`Detector`, `EventGrouper`), `ingest()`(로그 저장 실패 시 503), 시작 시 열린 이벤트 복원 |
-| `view.rs` | `stats/logs/alerts/events/event/page`, `EventView`(위험도 라벨 "40 중간"), DB 오류 시 503 |
-| `page.html` | 확인용 화면(카드·이벤트·알림·호스트·로그+필터), `include_str!` |
+| `state.rs` | `AppState`: `Store` + 탐지 파이프라인(`Detector`, `EventGrouper`), `ingest()`(로그 저장 실패 시 503, 생성·알림 추가 이력), `apply_to_event()`, 시작 시 열린 이벤트 복원 |
+| `triage.rs` | 이벤트 처리: `patch_event`(상태·담당자·판정, 종료엔 판정 필수), `add_note`, 변경마다 이력 기록 |
+| `view.rs` | `stats/logs/alerts/events/event/page`, `EventView`(위험도 라벨 "40 중간"), `event_detail()`(알림·이력 포함), DB 오류 시 503 |
+| `page.html` | 확인용 화면(카드·이벤트·알림·호스트·로그+필터, 이벤트 상세·처리 패널), `include_str!` |
 
 ### vigil-detect/src
 | 파일 | 용도 · 핵심 심볼 |
 |---|---|
 | `ssh.rs` | `SshBruteForce`(`Detector`): 같은 IP 실패 5연결/5분 → high 알림, 창 안에서는 기존 알림 갱신; 이어진 성공 → critical "then success" |
-| `group.rs` | `EventGrouper`: 같은 `group_key` + 30분 창 → 한 이벤트(`EVT-0001`), 위험도 = 룰 심각도 + 공격 단계, `restore()`/`prune()` |
+| `group.rs` | `EventGrouper`: 같은 `group_key` + 30분 창 → 한 이벤트(`EVT-0001`), 위험도 = 룰 심각도 + 공격 단계, `restore()`/`prune()`/`update()`/`placed()`, 종료된 이벤트엔 새 알림 안 붙음 |
 | `lib.rs` | 모듈 선언, `secs_between()` |
 
 ### vigil-store
@@ -73,9 +74,10 @@
 |---|---|
 | `src/lib.rs` | `Store::connect()`(마이그레이션·DDL 적용), `StoreConfig`, `StoreError` |
 | `src/logs.rs` | ClickHouse `logs`: `insert_logs()`, `logs(LogFilter)`, `log_stats()` |
-| `src/meta.rs` | PostgreSQL: `save_event/save_alert`(업서트), `alerts/events/event`, `recent_open_events()`, `meta_counts()` |
+| `src/meta.rs` | PostgreSQL: `save_event/save_alert`(업서트), `update_event()`, `add_activity/activities`, `alerts/events/event`, `recent_open_events()`, `meta_counts()` |
 | `schema/clickhouse.sql` | `logs` 테이블 (MergeTree, 일 파티션, TTL) |
 | `migrations/0001_alerts_events.sql` | `events`, `alerts` 테이블 (sqlx 마이그레이션) |
+| `migrations/0002_event_activities.sql` | `event_activities` 이력 테이블 |
 
 ## 라우트 (vigil-server)
 
@@ -88,7 +90,9 @@
 | `GET /api/v1/logs?limit=N&action=&source_ip=&host=` | `view::logs` (정규화 로그, 최신순, 최대 1000) |
 | `GET /api/v1/alerts?limit=N` | `view::alerts` (최신순, `event_id` 포함) |
 | `GET /api/v1/events` | `view::events` (최신순, `risk_label`·IP·사용자 포함) |
-| `GET /api/v1/events/{id}` | `view::event` (`EVT-0001` 또는 `1`, 알림 목록 포함) |
+| `GET /api/v1/events/{id}` | `view::event` (`EVT-0001` 또는 `1`, 알림·이력 포함) |
+| `PATCH /api/v1/events/{id}` | `triage::patch_event` (`status`, `owner`, `resolution`, `actor`) |
+| `POST /api/v1/events/{id}/notes` | `triage::add_note` (`message`, `actor`) |
 
 ## 작업별 시작 파일
 
@@ -102,6 +106,7 @@
 | 탐지 룰 | `vigil-detect/src/ssh.rs` (예시), `vigil-server/src/state.rs`의 `detectors` 등록 |
 | 새 로그 형식 파싱 | `vigil-server/src/parse/mod.rs` → 소스별 파일 |
 | 이벤트 묶기·위험도 | `vigil-detect/src/group.rs` |
+| 이벤트 처리(상태·담당·메모) | `vigil-server/src/triage.rs` |
 | 확인 화면 | `vigil-server/src/page.html` |
 | 에이전트 배포 | `deploy/build-agent.ps1` → `deploy/install-agent.ps1 ubuntu@<host>` |
 | 기술 결정 확인 | `docs/TECH_STACK.md` |

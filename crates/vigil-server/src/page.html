@@ -16,6 +16,13 @@ th{background:#f6f8fa}td.p{font-family:ui-monospace,monospace;white-space:pre-wr
 a.f{color:#0969da;cursor:pointer;text-decoration:none}
 .filters input,.filters select{font-size:13px;padding:3px 6px;margin-right:8px}
 .muted{color:#656d76}
+#detail{display:none;border:1px solid #d0d7de;border-radius:8px;padding:12px 16px;margin-top:12px;background:#f6f8fa}
+#detail h3{margin:0 0 8px;font-size:15px}#detail .row{margin:8px 0}
+#detail select,#detail input,#detail textarea{font-size:13px;padding:3px 6px}
+#detail textarea{width:60%;height:48px;vertical-align:middle}
+#detail button{font-size:13px;padding:3px 10px}
+.hist{font-size:13px;margin:6px 0 0;padding-left:18px}.hist li{margin:2px 0}
+.err{color:#cf222e;margin-left:8px}
 </style></head><body>
 <h1>Algieba Vigil · 서버 (dev)</h1>
 <div class="cards">
@@ -27,8 +34,10 @@ a.f{color:#0969da;cursor:pointer;text-decoration:none}
  <div class="card">갱신<b id="c_ts">-</b></div>
 </div>
 
-<h2>이벤트</h2>
-<table><thead><tr><th>번호</th><th>제목</th><th>위험도</th><th>상태</th><th>출발지 IP</th><th>사용자</th><th>처음</th><th>마지막</th><th>알림 수</th></tr></thead><tbody id="events"></tbody></table>
+<h2>이벤트 <span class="muted" style="font-weight:normal">번호를 누르면 상세·처리</span></h2>
+<table><thead><tr><th>번호</th><th>제목</th><th>위험도</th><th>상태</th><th>담당자</th><th>출발지 IP</th><th>사용자</th><th>처음</th><th>마지막</th><th>알림 수</th></tr></thead><tbody id="events"></tbody></table>
+
+<div id="detail"></div>
 
 <h2>알림 (최근 20건)</h2>
 <table><thead><tr><th>탐지 시각</th><th>룰</th><th>등급</th><th>그룹 키</th><th>로그 수</th><th>이벤트</th><th>ATT&amp;CK</th></tr></thead><tbody id="alerts"></tbody></table>
@@ -49,8 +58,39 @@ const t=s=>s?new Date(s).toLocaleString():'';
 const sev=s=>s>=80?'critical':s>=60?'high':s>=30?'medium':'low';
 const st={new:'신규',investigating:'조사 중',awaiting_approval:'승인 대기',closed:'종료'};
 const ipLink=ip=>`<a class="f" data-ip="${esc(ip)}">${esc(ip)}</a>`;
+const evt=id=>'EVT-'+String(id).padStart(4,'0');
+const res={true_positive:'정탐',false_positive:'오탐',benign:'정상 활동',duplicate:'중복'};
+const act={created:'생성',alert_added:'알림 추가',status_changed:'상태',assigned:'담당',note:'메모',playbook_step:'플레이북',ai_analysis:'AI 분석',closed:'종료'};
+let openEvt=null;
+const opts=(m,cur)=>Object.entries(m).map(([k,v])=>`<option value="${k}"${k===cur?' selected':''}>${v}</option>`).join('');
+async function showEvent(id){
+ openEvt=id;const d=await j('/api/v1/events/'+id);
+ detail.style.display='block';
+ detail.innerHTML=`<h3>${evt(d.id)} · ${esc(d.title)} <span class="sev ${sev(d.risk_score)}">${esc(d.risk_label)}</span> <button onclick="closeEvent()">닫기</button></h3>
+ <div class="muted">출발지 ${d.source_ips.map(ipLink).join(', ')} · 사용자 ${d.user_names.map(esc).join(', ')} · 호스트 ${d.hosts.map(esc).join(', ')} · ${t(d.first_seen)} ~ ${t(d.last_seen)}</div>
+ <div class="row">상태 <select id="d_status">${opts(st,d.status)}</select>
+  판정 <select id="d_res"><option value="">-</option>${opts(res,d.resolution)}</select>
+  담당자 <input id="d_owner" size="12" value="${esc(d.owner||'')}">
+  <button onclick="saveEvent()">저장</button><span id="d_err" class="err"></span></div>
+ <div class="row"><textarea id="d_note" placeholder="메모"></textarea> <button onclick="addNote()">메모 추가</button></div>
+ <div class="row"><b>알림 ${d.alerts.length}건</b>: ${d.alerts.map(a=>`${esc(a.rule.title)} <span class="lvl-${a.rule.level}">${a.rule.level}</span> (로그 ${a.log_ids.length})`).join(' · ')}</div>
+ <div class="row"><b>이력</b><ul class="hist">${d.activities.map(a=>`<li>${t(a.at)} · <b>${act[a.kind]||a.kind}</b> · ${esc(a.message)} <span class="muted">(${esc(a.actor)})</span></li>`).join('')}</ul></div>`;
+}
+function closeEvent(){openEvt=null;detail.style.display='none'}
+async function send(url,method,body){
+ const r=await fetch(url,{method,headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+ if(!r.ok){d_err.textContent=await r.text();return false}
+ return true;
+}
+async function saveEvent(){
+ const body={status:d_status.value,owner:d_owner.value};if(d_res.value)body.resolution=d_res.value;
+ if(await send('/api/v1/events/'+openEvt,'PATCH',body)){await showEvent(openEvt);tick()}
+}
+async function addNote(){
+ if(await send(`/api/v1/events/${openEvt}/notes`,'POST',{message:d_note.value})){await showEvent(openEvt)}
+}
 function clearF(){f_action.value='';f_ip.value='';f_host.value='';tick()}
-document.addEventListener('click',e=>{const ip=e.target.dataset&&e.target.dataset.ip;if(ip){f_ip.value=ip;tick()}});
+document.addEventListener('click',e=>{const ds=e.target.dataset||{};if(ds.ip){f_ip.value=ds.ip;tick()}if(ds.evt){showEvent(ds.evt)}});
 [f_action,f_ip,f_host].forEach(x=>x.addEventListener('change',tick));
 async function j(u){return (await fetch(u)).json()}
 async function tick(){
@@ -60,9 +100,9 @@ async function tick(){
   c_events.textContent=`${s.total_events} (${s.open_events})`;c_ts.textContent=new Date().toLocaleTimeString();
   src.innerHTML=s.sources.map(x=>`<tr><td>${esc(x.hostname)}</td><td>${x.dataset}</td><td>${x.count}</td><td>${t(x.last_seen)}</td><td class="muted">${esc(x.agent_id)}</td></tr>`).join('');
   const ev=await j('/api/v1/events');
-  events.innerHTML=ev.length?ev.map(e=>`<tr><td><a class="f" href="/api/v1/events/${e.id}">EVT-${String(e.id).padStart(4,'0')}</a></td><td>${esc(e.title)}</td><td><span class="sev ${sev(e.risk_score)}">${esc(e.risk_label)}</span></td><td>${st[e.status]||e.status}</td><td>${e.source_ips.map(ipLink).join(', ')}</td><td>${e.user_names.map(esc).join(', ')}</td><td>${t(e.first_seen)}</td><td>${t(e.last_seen)}</td><td>${e.alert_count}</td></tr>`).join(''):'<tr><td colspan="9" class="muted">없음</td></tr>';
+  events.innerHTML=ev.length?ev.map(e=>`<tr><td><a class="f" data-evt="${e.id}">${evt(e.id)}</a></td><td>${esc(e.title)}</td><td><span class="sev ${sev(e.risk_score)}">${esc(e.risk_label)}</span></td><td>${st[e.status]||e.status}${e.resolution?' ('+(res[e.resolution]||e.resolution)+')':''}</td><td>${esc(e.owner||'')}</td><td>${e.source_ips.map(ipLink).join(', ')}</td><td>${e.user_names.map(esc).join(', ')}</td><td>${t(e.first_seen)}</td><td>${t(e.last_seen)}</td><td>${e.alert_count}</td></tr>`).join(''):'<tr><td colspan="10" class="muted">없음</td></tr>';
   const al=await j('/api/v1/alerts?limit=20');
-  alerts.innerHTML=al.length?al.map(a=>`<tr><td>${t(a.detected_at)}</td><td>${esc(a.rule.title)}</td><td><span class="lvl-${a.rule.level}">${a.rule.level}</span></td><td>${ipLink(a.group_key)}</td><td>${a.log_ids.length}</td><td>EVT-${String(a.event_id).padStart(4,'0')}</td><td>${a.rule.techniques.join(', ')}</td></tr>`).join(''):'<tr><td colspan="7" class="muted">없음</td></tr>';
+  alerts.innerHTML=al.length?al.map(a=>`<tr><td>${t(a.detected_at)}</td><td>${esc(a.rule.title)}</td><td><span class="lvl-${a.rule.level}">${a.rule.level}</span></td><td>${ipLink(a.group_key)}</td><td>${a.log_ids.length}</td><td><a class="f" data-evt="${a.event_id}">${evt(a.event_id)}</a></td><td>${a.rule.techniques.join(', ')}</td></tr>`).join(''):'<tr><td colspan="7" class="muted">없음</td></tr>';
   const q=new URLSearchParams({limit:50,action:f_action.value,source_ip:f_ip.value,host:f_host.value});
   const l=await j('/api/v1/logs?'+q);
   logs.innerHTML=l.map(x=>`<tr><td>${t(x['@timestamp'])}</td><td>${esc(x.host.name)}</td><td>${esc(x.event.action||'')}</td><td>${esc(x.user?x.user.name:'')}</td><td>${x.source&&x.source.ip?ipLink(x.source.ip):''}</td><td class="p">${esc(x.event.original)}</td></tr>`).join('');

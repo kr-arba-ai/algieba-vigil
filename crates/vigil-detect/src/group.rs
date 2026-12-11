@@ -115,6 +115,20 @@ impl EventGrouper {
         ev
     }
 
+    /// The event an alert was already placed in, if it is still tracked.
+    pub fn placed(&self, alert: AlertId) -> Option<EventId> {
+        self.by_alert.get(&alert).copied().filter(|id| self.events.contains_key(id))
+    }
+
+    /// Applies an analyst's change (status, owner, resolution) to the
+    /// tracked copy, so later alerts build on it. Returns the tracked copy
+    /// with the change applied, or `None` if the event is no longer tracked.
+    pub fn update(&mut self, id: EventId, f: impl FnOnce(&mut Event)) -> Option<Event> {
+        let t = self.events.get_mut(&id)?;
+        f(&mut t.event);
+        Some(t.event.clone())
+    }
+
     /// The `group_key` an event was opened for (stored with the event).
     pub fn group_key(&self, id: EventId) -> Option<&str> {
         self.events.get(&id).map(|t| t.group_key.as_str())
@@ -191,6 +205,16 @@ mod tests {
         assert_eq!(ev.score().value(), 60);
         assert_eq!(a.to_string(), "EVT-0001");
         assert_eq!(g.group_key(a), Some("1.2.3.4"));
+    }
+
+    #[test]
+    fn closed_event_takes_no_new_alerts() {
+        let mut g = EventGrouper::new(1800);
+        let a = g.add(&alert("1.2.3.4", RuleLevel::High, RuleKind::Threshold, 0)).id;
+        g.update(a, |e| e.status = EventStatus::Closed).unwrap();
+        let b = g.add(&alert("1.2.3.4", RuleLevel::High, RuleKind::Threshold, 60)).id;
+        assert_ne!(a, b);
+        assert_eq!(g.get(a).unwrap().status, EventStatus::Closed);
     }
 
     #[test]

@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use tracing::error;
 use vigil_common::alert::Alert;
 use vigil_common::entity::Entity;
-use vigil_common::event::Event;
+use vigil_common::event::{Event, EventActivity};
 use vigil_common::ids::EventId;
 use vigil_common::log::LogRecord;
 use vigil_store::{LogFilter, SourceStats, StoreError};
@@ -71,6 +71,8 @@ pub struct EventDetail {
     #[serde(flatten)]
     event: EventView,
     alerts: Vec<AlertRow>,
+    /// History, oldest first.
+    activities: Vec<EventActivity>,
 }
 
 /// An alert plus the event it was grouped into.
@@ -98,9 +100,10 @@ pub struct Stats {
     sources: Vec<SourceStats>,
 }
 
-type ApiResult<T> = Result<Json<T>, (StatusCode, String)>;
+pub type ApiError = (StatusCode, String);
+pub type ApiResult<T> = Result<Json<T>, ApiError>;
 
-fn unavailable(e: StoreError) -> (StatusCode, String) {
+pub fn unavailable(e: StoreError) -> ApiError {
     error!(error = %e, "storage query failed");
     (StatusCode::SERVICE_UNAVAILABLE, format!("storage: {e}"))
 }
@@ -138,15 +141,24 @@ pub async fn events(State(state): State<AppState>, Query(q): Query<LimitQuery>) 
 }
 
 /// Accepts `EVT-0001` or `1`.
+pub fn parse_event_id(id: &str) -> Result<EventId, ApiError> {
+    id.parse().map_err(|_| (StatusCode::BAD_REQUEST, format!("bad event id `{id}`")))
+}
+
 pub async fn event(State(state): State<AppState>, Path(id): Path<String>) -> ApiResult<EventDetail> {
-    let id: EventId = id.parse().map_err(|_| (StatusCode::BAD_REQUEST, format!("bad event id `{id}`")))?;
+    event_detail(&state, parse_event_id(&id)?).await
+}
+
+/// The event with its alerts and history, as stored.
+pub async fn event_detail(state: &AppState, id: EventId) -> ApiResult<EventDetail> {
     let (event, alerts) = state
         .store
         .event(id)
         .await
         .map_err(unavailable)?
         .ok_or((StatusCode::NOT_FOUND, format!("{id} not found")))?;
-    Ok(Json(EventDetail { event: event.into(), alerts: rows(alerts) }))
+    let activities = state.store.activities(id).await.map_err(unavailable)?;
+    Ok(Json(EventDetail { event: event.into(), alerts: rows(alerts), activities }))
 }
 
 pub async fn page() -> Html<&'static str> {

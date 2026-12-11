@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex};
 use tracing::{error, info};
 use vigil_common::Timestamp;
 use vigil_common::alert::Alert;
-use vigil_common::event::Event;
+use vigil_common::event::{ActivityKind, Event, EventActivity};
 use vigil_common::ids::EventId;
 use vigil_common::log::LogRecord;
 use vigil_common::module::Detector;
@@ -44,6 +44,8 @@ struct Changes {
     /// Latest copy of each touched event, with its group key.
     events: BTreeMap<EventId, (Event, String)>,
     alerts: Vec<(Alert, EventId)>,
+    /// History lines: event created, alert added.
+    activities: Vec<EventActivity>,
 }
 
 impl AppState {
@@ -86,17 +88,50 @@ impl AppState {
                 error!(alert = %alert.id, error = %e, "saving alert failed");
             }
         }
+        for a in &changes.activities {
+            if let Err(e) = self.store.add_activity(a).await {
+                error!(event = %a.event_id, error = %e, "saving activity failed");
+            }
+        }
         Ok(())
+    }
+
+    /// Applies an analyst's change to an event. `base` is the stored copy;
+    /// if detection still tracks the event, its copy is used instead (it may
+    /// be newer) and updated, so later alerts keep the analyst's change.
+    pub fn apply_to_event(&self, base: Event, f: impl Fn(&mut Event)) -> Event {
+        let mut p = self.pipeline.lock().expect("pipeline lock poisoned");
+        if let Some(ev) = p.grouper.update(base.id, &f) {
+            return ev;
+        }
+        let mut ev = base;
+        f(&mut ev);
+        ev
     }
 
     fn detect(&self, records: &[LogRecord], now: Timestamp) -> Changes {
         let mut p = self.pipeline.lock().expect("pipeline lock poisoned");
         let p = &mut *p;
-        let mut changes = Changes { events: BTreeMap::new(), alerts: Vec::new() };
+        let mut changes = Changes { events: BTreeMap::new(), alerts: Vec::new(), activities: Vec::new() };
         for rec in records {
             for det in p.detectors.iter_mut() {
                 for alert in det.observe(rec) {
+                    let is_new_alert = p.grouper.placed(alert.id).is_none();
                     let event = p.grouper.add(&alert).clone();
+                    if is_new_alert {
+                        let (kind, message) = if event.alert_ids.len() == 1 {
+                            (ActivityKind::Created, format!("알림 \"{}\"으로 생성", alert.rule.title))
+                        } else {
+                            (ActivityKind::AlertAdded, format!("알림 \"{}\" 추가", alert.rule.title))
+                        };
+                        changes.activities.push(EventActivity {
+                            event_id: event.id,
+                            at: now,
+                            actor: "system".into(),
+                            kind,
+                            message,
+                        });
+                    }
                     let key = p.grouper.group_key(event.id).unwrap_or_default().to_owned();
                     let id = event.id;
                     changes.events.insert(id, (event, key));

@@ -14,6 +14,7 @@
 mod ingest;
 mod parse;
 mod state;
+mod triage;
 mod view;
 
 use std::net::SocketAddr;
@@ -81,7 +82,8 @@ fn router(state: AppState) -> Router {
         .route("/api/v1/logs", get(view::logs))
         .route("/api/v1/alerts", get(view::alerts))
         .route("/api/v1/events", get(view::events))
-        .route("/api/v1/events/{id}", get(view::event))
+        .route("/api/v1/events/{id}", get(view::event).patch(triage::patch_event))
+        .route("/api/v1/events/{id}/notes", post(triage::add_note))
         .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
         .with_state(state)
 }

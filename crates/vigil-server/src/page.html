@@ -12,7 +12,7 @@ th{background:#f6f8fa}td.p{font-family:ui-monospace,monospace;white-space:pre-wr
 .sev{display:inline-block;padding:1px 8px;border-radius:10px;font-weight:600;white-space:nowrap}
 .low{background:#ddf4ff;color:#0969da}.medium{background:#fff8c5;color:#9a6700}
 .high{background:#ffebe9;color:#cf222e}.critical{background:#cf222e;color:#fff}
-.lvl-high{color:#cf222e;font-weight:600}.lvl-critical{color:#fff;background:#cf222e;padding:0 6px;border-radius:4px}
+.lvl-high{color:#cf222e;font-weight:600}.lvl-medium{color:#9a6700;font-weight:600}.lvl-critical{color:#fff;background:#cf222e;padding:0 6px;border-radius:4px}
 a.f{color:#0969da;cursor:pointer;text-decoration:none}
 .filters input,.filters select{font-size:13px;padding:3px 6px;margin-right:8px}
 .muted{color:#656d76}
@@ -47,7 +47,7 @@ a.f{color:#0969da;cursor:pointer;text-decoration:none}
 
 <h2>최근 로그 (50건)</h2>
 <div class="filters">
- 동작 <select id="f_action"><option value="">전체</option><option>logon-failed</option><option>logon-success</option><option>sudo-command</option></select>
+ 동작 <select id="f_action"><option value="">전체</option><option>logon-failed</option><option>logon-success</option><option>sudo-command</option><option>ids-alert</option><option>dns-query</option><option>http-request</option></select>
  출발지 IP <input id="f_ip" size="16"> 호스트 <input id="f_host" size="14">
  <button onclick="clearF()">필터 지우기</button>
 </div>
@@ -67,7 +67,7 @@ async function showEvent(id){
  openEvt=id;const d=await j('/api/v1/events/'+id);
  detail.style.display='block';
  detail.innerHTML=`<h3>${evt(d.id)} · ${esc(d.title)} <span class="sev ${sev(d.risk_score)}">${esc(d.risk_label)}</span> <button onclick="closeEvent()">닫기</button></h3>
- <div class="muted">출발지 ${d.source_ips.map(ipLink).join(', ')} · 사용자 ${d.user_names.map(esc).join(', ')} · 호스트 ${d.hosts.map(esc).join(', ')} · ${t(d.first_seen)} ~ ${t(d.last_seen)}</div>
+ <div class="muted">출발지 ${d.source_ips.map(ipLink).join(', ')} · 목적지 ${d.destination_ips.map(esc).join(', ')} · 사용자 ${d.user_names.map(esc).join(', ')} · 호스트 ${d.hosts.map(esc).join(', ')} · ${t(d.first_seen)} ~ ${t(d.last_seen)}</div>
  <div class="row">상태 <select id="d_status">${opts(st,d.status)}</select>
   판정 <select id="d_res"><option value="">-</option>${opts(res,d.resolution)}</select>
   담당자 <input id="d_owner" size="12" value="${esc(d.owner||'')}">

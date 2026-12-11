@@ -5,6 +5,7 @@
 //! the agent sent is lost.
 
 mod linux_auth;
+mod suricata;
 mod windows;
 
 use std::collections::BTreeMap;
@@ -20,6 +21,7 @@ pub fn normalize(raw: &RawLog, ingested_at: Timestamp) -> LogRecord {
     match raw.source {
         SourceKind::LinuxAuthLog => linux_auth::parse(&mut rec, payload),
         SourceKind::WindowsEventLog => windows::parse(&mut rec, payload),
+        SourceKind::SuricataEve => suricata::parse(&mut rec, payload),
         _ => {}
     }
     rec

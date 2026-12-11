@@ -20,6 +20,7 @@ use vigil_common::module::Detector;
 use vigil_common::raw::RawLog;
 use vigil_detect::group::EventGrouper;
 use vigil_detect::bruteforce::{self, BruteForce};
+use vigil_detect::suricata::SuricataAlerts;
 use vigil_store::{Store, StoreError};
 
 use crate::parse;
@@ -61,6 +62,7 @@ impl AppState {
                 detectors: vec![
                     Box::new(BruteForce::with_defaults(bruteforce::SSH)),
                     Box::new(BruteForce::with_defaults(bruteforce::WINDOWS_LOGON)),
+                    Box::new(SuricataAlerts::default()),
                 ],
                 grouper,
             })),

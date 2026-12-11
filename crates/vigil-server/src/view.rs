@@ -11,7 +11,7 @@ use axum::response::Html;
 use serde::{Deserialize, Serialize};
 use tracing::error;
 use vigil_common::alert::Alert;
-use vigil_common::entity::Entity;
+use vigil_common::entity::{Entity, EntityRole};
 use vigil_common::event::{Event, EventActivity};
 use vigil_common::ids::EventId;
 use vigil_common::log::LogRecord;
@@ -43,6 +43,7 @@ pub struct EventView {
     /// "62 높음".
     risk_label: String,
     source_ips: Vec<String>,
+    destination_ips: Vec<String>,
     user_names: Vec<String>,
     hosts: Vec<String>,
     alert_count: usize,
@@ -51,15 +52,16 @@ pub struct EventView {
 impl From<Event> for EventView {
     fn from(event: Event) -> Self {
         let score = event.score();
-        let pick = |f: fn(&Entity) -> Option<String>| -> Vec<String> {
-            event.entities.iter().filter_map(|e| f(&e.entity)).collect()
+        let pick = |want: fn(&Entity, EntityRole) -> bool| -> Vec<String> {
+            event.entities.iter().filter(|e| want(&e.entity, e.role)).map(|e| e.entity.to_string()).collect()
         };
         Self {
             risk_score: score.value(),
             risk_label: format!("{} {}", score.value(), score.severity().label_ko()),
-            source_ips: pick(|e| matches!(e, Entity::Ip(_)).then(|| e.to_string())),
-            user_names: pick(|e| matches!(e, Entity::User(_)).then(|| e.to_string())),
-            hosts: pick(|e| matches!(e, Entity::Host(_)).then(|| e.to_string())),
+            source_ips: pick(|e, role| matches!(e, Entity::Ip(_)) && role == EntityRole::Source),
+            destination_ips: pick(|e, role| matches!(e, Entity::Ip(_)) && role == EntityRole::Destination),
+            user_names: pick(|e, _| matches!(e, Entity::User(_))),
+            hosts: pick(|e, _| matches!(e, Entity::Host(_))),
             alert_count: event.alert_ids.len(),
             event,
         }

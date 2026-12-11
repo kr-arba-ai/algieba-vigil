@@ -201,7 +201,7 @@ impl Detector for BruteForce {
 }
 
 /// Per-IP state key and alert group key: the IP, or `host/IP` for loopback.
-fn key_of(log: &LogRecord, ip: IpAddr) -> String {
+pub(crate) fn key_of(log: &LogRecord, ip: IpAddr) -> String {
     if ip.is_loopback() { format!("{}/{ip}", log.host.name) } else { ip.to_string() }
 }
 

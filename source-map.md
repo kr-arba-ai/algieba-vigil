@@ -1,6 +1,6 @@
 # source-map — Algieba Vigil
 
-최종 확인: 2026-12-11 · 측정 기준: git 추적 파일 71개, 약 5709줄 (Cargo.lock 제외)
+최종 확인: 2026-12-11 · 측정 기준: git 추적 파일 73개, 약 6075줄 (Cargo.lock 제외)
 읽지 않는 경로: `target/`, `Cargo.lock`
 
 ## 디렉터리
@@ -62,16 +62,18 @@
 | `ingest.rs` | `ingest()`: gzip NDJSON → `RawLog` 검증, 4xx/2xx 규칙 |
 | `parse/mod.rs` | `normalize()`: `RawLog` → `LogRecord`, BOM 제거, 못 읽은 줄도 보관 |
 | `parse/linux_auth.rs` | auth.log: syslog 머리(RFC3339/고전), sshd 실패·성공, sudo |
+| `parse/suricata.rs` | Suricata eve.json: 공통 5-튜플·flow_id, alert(서명·심각도·MITRE), dns, http, tls, ssh, flow |
 | `parse/windows.rs` | Windows 이벤트 XML: 4624/4625 로그온, 4688 프로세스, 4720/4732/4740 계정, 1102 로그 삭제 |
 | `state.rs` | `AppState`: `Store` + 탐지 파이프라인(`Detector`, `EventGrouper`), `ingest()`(로그 저장 실패 시 503, 생성·알림 추가 이력), `apply_to_event()`, 시작 시 열린 이벤트 복원 |
 | `triage.rs` | 이벤트 처리: `patch_event`(상태·담당자·판정, 종료엔 판정 필수), `add_note`, 변경마다 이력 기록 |
-| `view.rs` | `stats/logs/alerts/events/event/page`, `EventView`(위험도 라벨 "40 중간"), `event_detail()`(알림·이력 포함), DB 오류 시 503 |
+| `view.rs` | `stats/logs/alerts/events/event/page`, `EventView`(위험도 라벨 "40 중간", 출발지/목적지 IP 구분), `event_detail()`(알림·이력 포함), DB 오류 시 503 |
 | `page.html` | 확인용 화면(카드·이벤트·알림·호스트·로그+필터, 이벤트 상세·처리 패널), `include_str!` |
 
 ### vigil-detect/src
 | 파일 | 용도 · 핵심 심볼 |
 |---|---|
 | `bruteforce.rs` | `BruteForce`(`Detector`) + `Profile`(`SSH`, `WINDOWS_LOGON`): 같은 IP 실패 5연결/5분 → high 알림, 창 안에서는 기존 알림 갱신, 이어진 성공 → critical. 루프백은 그룹 키에 호스트명 |
+| `suricata.rs` | `SuricataAlerts`(`Detector`): eve alert → 알림(Single), 같은 서명+출발지는 5분 안에서 한 알림으로 갱신, severity 1/2/3 → high/medium/low |
 | `group.rs` | `EventGrouper`: 같은 `group_key` + 30분 창 → 한 이벤트(`EVT-0001`), 위험도 = 룰 심각도 + 공격 단계, `restore()`/`prune()`/`update()`/`placed()`, 종료된 이벤트엔 새 알림 안 붙음 |
 | `lib.rs` | 모듈 선언, `secs_between()` |
 

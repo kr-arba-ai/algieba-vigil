@@ -4,6 +4,8 @@
 //! - [`bruteforce::BruteForce`]: threshold rule on failed logons per source
 //!   IP, plus the "brute force then success" follow-up alert. Profiles for
 //!   SSH and Windows network/RDP logons.
+//! - [`suricata::SuricataAlerts`]: Suricata IDS alerts become alerts as they
+//!   are, with repeats of one signature from one source folded together.
 //! - [`group::EventGrouper`]: alerts with the same `group_key` inside the
 //!   grouping window join one [`vigil_common::event::Event`].
 //!
@@ -11,6 +13,7 @@
 
 pub mod bruteforce;
 pub mod group;
+pub mod suricata;
 
 use vigil_common::Timestamp;
 

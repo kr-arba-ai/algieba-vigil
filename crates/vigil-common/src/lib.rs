@@ -18,6 +18,7 @@ pub mod config;
 pub mod entity;
 pub mod error;
 pub mod event;
+pub mod heartbeat;
 pub mod ids;
 pub mod log;
 pub mod module;

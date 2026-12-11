@@ -14,6 +14,7 @@
 //!   `VIGIL_AI_MODEL` (default `claude-opus-5-5`)
 //! - `VIGIL_WEB_DIR`: built React UI (default `web/dist`)
 
+mod agents;
 mod ai;
 mod ingest;
 mod parse;
@@ -97,6 +98,8 @@ fn router(state: AppState) -> Router {
         .route("/legacy", get(view::legacy_page))
         .route("/healthz", get(|| async { "ok" }))
         .route("/api/v1/ingest", post(ingest::ingest))
+        .route("/api/v1/heartbeat", post(agents::heartbeat))
+        .route("/api/v1/agents", get(agents::agents))
         .route("/api/v1/stats", get(view::stats))
         .route("/api/v1/logs", get(view::logs))
         .route("/api/v1/alerts", get(view::alerts))

@@ -181,3 +181,28 @@ export interface AiAnalysis {
   mappings: [string, string][];
   log_count: number;
 }
+
+export type AgentStatus = "online" | "offline" | "no_heartbeat";
+
+export interface AgentRecord {
+  agent_id: string;
+  hostname: string;
+  version: string;
+  os: string;
+  datasets: string[];
+  spool_pending: number;
+  started_at: string;
+  first_seen: string;
+  last_heartbeat: string;
+}
+
+/** GET /api/v1/agents. Liveness is from heartbeats, not from log traffic. */
+export interface AgentView {
+  agent_id: string;
+  hostname: string;
+  status: AgentStatus;
+  /** Missing for agents that never sent a heartbeat. */
+  agent?: AgentRecord;
+  last_log?: string;
+  stale_after_secs: number;
+}

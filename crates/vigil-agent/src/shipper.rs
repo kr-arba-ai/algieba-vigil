@@ -36,20 +36,8 @@ enum SendError {
 
 impl Shipper {
     pub fn new(cfg: &AgentConfig, agent_id: AgentId) -> Result<Self> {
-        let mut builder = reqwest::Client::builder()
-            .timeout(Duration::from_secs(30))
-            .user_agent(concat!("vigil-agent/", env!("CARGO_PKG_VERSION")));
-        if let Some(ca) = &cfg.server.ca_cert {
-            let pem = std::fs::read(ca).with_context(|| format!("reading {}", ca.display()))?;
-            builder = builder.add_root_certificate(reqwest::Certificate::from_pem(&pem)?);
-        }
-        if let (Some(cert), Some(key)) = (&cfg.server.client_cert, &cfg.server.client_key) {
-            let mut pem = std::fs::read(cert).with_context(|| format!("reading {}", cert.display()))?;
-            pem.extend(std::fs::read(key).with_context(|| format!("reading {}", key.display()))?);
-            builder = builder.identity(reqwest::Identity::from_pem(&pem)?);
-        }
         Ok(Self {
-            client: builder.build()?,
+            client: http_client(cfg)?,
             ingest_url: format!("{}/api/v1/ingest", cfg.server.url.trim_end_matches('/')),
             agent_id,
             max_lines: cfg.batch.max_lines,
@@ -157,6 +145,24 @@ impl Shipper {
             Err(SendError::Rejected(format!("{status}: {}", text.chars().take(200).collect::<String>())))
         }
     }
+}
+
+/// HTTP client with the server CA and client certificate from the config.
+/// Shared by the shipper and the heartbeat.
+pub fn http_client(cfg: &AgentConfig) -> Result<reqwest::Client> {
+    let mut builder = reqwest::Client::builder()
+        .timeout(Duration::from_secs(30))
+        .user_agent(concat!("vigil-agent/", env!("CARGO_PKG_VERSION")));
+    if let Some(ca) = &cfg.server.ca_cert {
+        let pem = std::fs::read(ca).with_context(|| format!("reading {}", ca.display()))?;
+        builder = builder.add_root_certificate(reqwest::Certificate::from_pem(&pem)?);
+    }
+    if let (Some(cert), Some(key)) = (&cfg.server.client_cert, &cfg.server.client_key) {
+        let mut pem = std::fs::read(cert).with_context(|| format!("reading {}", cert.display()))?;
+        pem.extend(std::fs::read(key).with_context(|| format!("reading {}", key.display()))?);
+        builder = builder.identity(reqwest::Identity::from_pem(&pem)?);
+    }
+    Ok(builder.build()?)
 }
 
 fn encode(batch: &[RawLog]) -> Result<Vec<u8>> {

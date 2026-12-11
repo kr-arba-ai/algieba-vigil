@@ -7,6 +7,7 @@ import type { EventDetail, EventPatch, LogQuery } from "./types";
 
 export const keys = {
   stats: ["stats"] as const,
+  agents: ["agents"] as const,
   events: ["events"] as const,
   event: (id: number) => ["event", id] as const,
   eventLogs: (id: number) => ["event", id, "logs"] as const,
@@ -15,6 +16,9 @@ export const keys = {
 };
 
 export const useStats = () => useQuery({ queryKey: keys.stats, queryFn: api.stats, refetchInterval: POLL_MS });
+
+/** Heartbeats arrive once a minute, so polling faster gains nothing. */
+export const useAgents = () => useQuery({ queryKey: keys.agents, queryFn: api.agents, refetchInterval: 15_000 });
 
 export const useEvents = () =>
   useQuery({ queryKey: keys.events, queryFn: () => api.events(), refetchInterval: POLL_MS });

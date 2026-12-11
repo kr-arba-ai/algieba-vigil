@@ -1,6 +1,6 @@
 # source-map — Algieba Vigil
 
-최종 확인: 2026-12-11 · 측정 기준: git 추적 파일 125개, 약 10178줄 (Cargo.lock, web/package-lock.json 제외)
+최종 확인: 2026-12-12 · 측정 기준: git 추적 파일 130개, 약 10540줄 (Cargo.lock, web/package-lock.json 제외)
 읽지 않는 경로: `target/`, `Cargo.lock`, `web/node_modules/`, `web/dist/`, `web/package-lock.json`
 
 ## 디렉터리
@@ -41,6 +41,7 @@
 | `entity.rs` | 호스트·사용자·IP 엔티티 |
 | `ids.rs` | UUID v7 기반 id 타입 (`AgentId`, `LogId` …) |
 | `command.rs` | 서버→에이전트 대응 명령 |
+| `heartbeat.rs` | `Heartbeat`(에이전트 생존 신호), `INTERVAL_SECS`(60), `STALE_SECS`(180) |
 | `module.rs` | 모듈 트레이트 (`Source` 등) |
 | `bus.rs` | 모듈 간 메시지 버스 |
 | `config.rs` / `error.rs` | 설정, 공용 오류 |
@@ -53,7 +54,8 @@
 | `config.rs` | `AgentConfig`, `[server]`, `[batch]`, `[spool]`, `[[source]]`(`path` 또는 `channel`+`event_ids`) |
 | `tail.rs` | `FileTail`: 파일 추적, 회전 처리 (unix/비unix 분기) |
 | `winlog.rs` | `WinEventLog`: `EvtQuery`로 채널 폴링, `EventRecordID` 위치 저장, XML 렌더 (Windows 전용, 그 외는 오류) |
-| `shipper.rs` | `Shipper`: 배치 → `POST /api/v1/ingest` (gzip NDJSON), 재시도 |
+| `shipper.rs` | `Shipper`: 배치 → `POST /api/v1/ingest` (gzip NDJSON), 재시도, `http_client()`(CA·mTLS, 하트비트와 공유) |
+| `heartbeat.rs` | 1분마다 `POST /api/v1/heartbeat` (버전·OS·수집 dataset·스풀 대기 수), 실패는 장애당 한 번만 경고 |
 | `spool.rs` | 전송 실패 배치 디스크 보관 |
 | `state.rs` | agent_id·오프셋 저장 |
 | `host.rs` | 호스트명 |
@@ -68,6 +70,7 @@
 | `parse/suricata.rs` | Suricata eve.json: 공통 5-튜플·flow_id, alert(서명·심각도·MITRE), dns, http, tls, ssh, flow |
 | `parse/windows.rs` | Windows 이벤트 XML: 4624/4625 로그온, 4688 프로세스, 4720/4732/4740 계정, 1102 로그 삭제 |
 | `state.rs` | `AppState`: `Store` + 탐지 파이프라인(`Detector`, `EventGrouper`), `ingest()`(로그 저장 실패 시 503, 생성·알림 추가 이력), `apply_to_event()`, 시작 시 열린 이벤트 복원 |
+| `agents.rs` | `heartbeat()` 저장, `agents()`: 하트비트 기준 상태 `online/offline/no_heartbeat` + 마지막 로그 시각 |
 | `ai.rs` | `POST /api/v1/events/{id}/ai-analysis`: 문맥 → 가명 → Claude → 복원 → 이력(`AiAnalysis`), 보낸 내용·대응표 반환. 키 없으면 503 |
 | `triage.rs` | 이벤트 처리: `patch_event`(상태·담당자·판정, 종료엔 판정 필수), `add_note`, 변경마다 이력 기록 |
 | `web.rs` | `with_ui()`: `web/dist`(`VIGIL_WEB_DIR`) 정적 서빙 + SPA 폴백(index.html), `/assets` 장기 캐시, 없는 `/api/*`는 404 |
@@ -95,10 +98,12 @@
 |---|---|
 | `src/lib.rs` | `Store::connect()`(마이그레이션·DDL 적용), `StoreConfig`, `StoreError` |
 | `src/logs.rs` | ClickHouse `logs`: `insert_logs()`, `logs(LogFilter)`(정확 일치 + 원본 부분 문자열 + 시간 범위), `logs_by_ids()`, `log_stats()` |
+| `src/agents.rs` | PostgreSQL `agents`: `record_heartbeat()`(업서트), `agents()` → `AgentRecord` |
 | `src/meta.rs` | PostgreSQL: `save_event/save_alert`(업서트), `update_event()`, `add_activity/activities`, `alerts/events/event`, `recent_open_events()`, `alerts_per_hour()`, `meta_counts()` |
 | `schema/clickhouse.sql` | `logs` 테이블 (MergeTree, 일 파티션, TTL) |
 | `migrations/0001_alerts_events.sql` | `events`, `alerts` 테이블 (sqlx 마이그레이션) |
 | `migrations/0002_event_activities.sql` | `event_activities` 이력 테이블 |
+| `migrations/0003_agents.sql` | `agents` 에이전트 목록·마지막 하트비트 |
 
 ### web/src
 | 파일 | 용도 · 핵심 심볼 |
@@ -116,7 +121,7 @@
 | `components/Entity.tsx` | 엔터티 피벗 메뉴(로그 검색·관련 이벤트·복사), `EntityList` |
 | `components/LogTable.tsx` | 로그 표 + 행 펼침(파싱 필드·원본) |
 | `components/Chips.tsx` · `States.tsx` · `Tabs.tsx` · `Echart.tsx` · `RefreshIndicator.tsx` · `Logo.tsx` | 공용 표시 요소 |
-| `pages/Overview.tsx` (+`overview/AlertTrend.tsx`) | 보안 개요: 처리할 일, 수집 상태, 시간별 알림 차트(지연 로드) |
+| `pages/Overview.tsx` (+`overview/AlertTrend.tsx`) | 보안 개요: 처리할 일, 수집 상태(에이전트 = 하트비트, 수집원 = 마지막 로그), 시간별 알림 차트(지연 로드) |
 | `pages/Events.tsx` | 이벤트 목록·필터(상태·위험도·엔터티·담당자), `FilterChip` |
 | `pages/EventDetail.tsx` + `pages/event/*` | 상세 4탭: 개요(`TriageCard`, `NotesCard`, `AiPanel`), 알림, 로그, 이력 |
 | `pages/LogSearch.tsx` | 로그 검색(문자열·기간·호스트·소스·동작·IP·사용자) |
@@ -130,6 +135,8 @@
 | `GET /legacy` | 예전 확인용 HTML |
 | `GET /healthz` | `ok` |
 | `POST /api/v1/ingest` | `ingest::ingest` |
+| `POST /api/v1/heartbeat` | `agents::heartbeat` (204) |
+| `GET /api/v1/agents` | `agents::agents` (하트비트 기준 상태) |
 | `GET /api/v1/stats` | `view::stats` |
 | `GET /api/v1/logs?limit=N&q=&action=&source_ip=&host=&dataset=&user=&since=&until=` | `view::logs` (정규화 로그, 최신순, 최대 1000) |
 | `GET /api/v1/alerts/hourly?hours=24` | `view::alerts_hourly` (빈 시간은 0) |

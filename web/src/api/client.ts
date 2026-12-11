@@ -3,6 +3,7 @@
 // error ("http"), so the UI can tell "연결 끊김" from a server-side problem.
 
 import type {
+  AgentView,
   AiAnalysis,
   AlertRow,
   EventDetail,
@@ -53,6 +54,7 @@ function qs(params: Record<string, string | number | undefined>): string {
 
 export const api = {
   stats: () => request<Stats>("/stats"),
+  agents: () => request<AgentView[]>("/agents"),
   events: (limit = 500) => request<EventView[]>(`/events${qs({ limit })}`),
   event: (id: number) => request<EventDetail>(`/events/${id}`),
   eventLogs: (id: number) => request<LogRecord[]>(`/events/${id}/logs`),

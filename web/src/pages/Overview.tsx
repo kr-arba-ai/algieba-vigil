@@ -3,8 +3,8 @@
 
 import { Link } from "@tanstack/react-router";
 import { lazy, Suspense, useMemo } from "react";
-import { useAlertsHourly, useEvents, useStats } from "../api/queries";
-import type { EventView, SourceStats } from "../api/types";
+import { useAgents, useAlertsHourly, useEvents, useStats } from "../api/queries";
+import type { AgentStatus, AgentView, EventView, SourceStats } from "../api/types";
 import { RiskChip, SeverityDot, StatusBadge } from "../components/Chips";
 import { Entity } from "../components/Entity";
 import { Page, PageHeader } from "../components/Layout";
@@ -16,10 +16,8 @@ import type { EventsSearch } from "../router";
 
 const AlertTrend = lazy(() => import("./overview/AlertTrend"));
 
-/** A source that sent nothing for this long is flagged. */
+/** A source with no new log for this long is labelled "로그 없음". */
 const SILENT_WARN_MS = 15 * 60_000;
-const SILENT_DANGER_MS = 60 * 60_000;
-const AGENT_DOWN_MS = 5 * 60_000;
 
 export function OverviewPage() {
   const events = useEvents();
@@ -155,68 +153,102 @@ function TodoList({ events, loading, now }: { events?: EventView[]; loading: boo
   );
 }
 
-interface AgentHealth {
-  id: string;
-  host: string;
-  lastSeen: number;
-}
+const agentStatusKo: Record<AgentStatus, string> = { online: "응답 중", offline: "응답 없음", no_heartbeat: "하트비트 없음" };
 
+/**
+ * Agent liveness comes from heartbeats (every minute). A source that is
+ * quiet while its agent answers is shown as "로그 없음", not as a fault:
+ * Windows Security, for instance, can be silent for long stretches.
+ */
 function CollectionHealth({ now }: { now: number }) {
-  const { data, error, isPending } = useStats();
-  const sources = data?.sources ?? [];
+  const stats = useStats();
+  const agents = useAgents();
+  const sources = stats.data?.sources ?? [];
+  const list = agents.data ?? [];
 
-  const agents = new Map<string, AgentHealth>();
-  for (const s of sources) {
-    const t = new Date(s.last_seen).getTime();
-    const a = agents.get(s.agent_id);
-    if (!a || t > a.lastSeen) agents.set(s.agent_id, { id: s.agent_id, host: s.hostname, lastSeen: t });
-  }
-  const downAgents = [...agents.values()].filter((a) => now - a.lastSeen > AGENT_DOWN_MS);
-  const silent = sources.filter((s) => now - new Date(s.last_seen).getTime() > SILENT_WARN_MS);
-  const allOk = downAgents.length === 0 && silent.length === 0;
+  const offline = list.filter((a) => a.status === "offline");
+  const legacy = list.filter((a) => a.status === "no_heartbeat");
+  const quiet = sources.filter((s) => now - new Date(s.last_seen).getTime() > SILENT_WARN_MS);
+  const allOk = offline.length === 0 && legacy.length === 0;
+  const error = agents.error ?? stats.error;
 
   return (
     <Card title="수집 상태" bodyClass="">
-      {isPending ? (
+      {agents.isPending || stats.isPending ? (
         <Loading />
-      ) : error && !data ? (
+      ) : error && !(agents.data && stats.data) ? (
         <div className="p-4">
           <ErrorBox error={error} />
         </div>
-      ) : sources.length === 0 ? (
-        <Empty title="아직 수집된 로그가 없습니다">에이전트를 설치하면 여기에 수집원이 나타납니다.</Empty>
+      ) : list.length === 0 ? (
+        <Empty title="연결된 에이전트가 없습니다">에이전트를 설치하면 여기에 나타납니다.</Empty>
       ) : (
         <>
-          <div className={`mx-4 mt-4 rounded-ctl px-3 py-2.5 text-[13px] ${allOk ? "bg-success-bg text-success" : "bg-warning-bg text-warning"}`}>
+          <div
+            className={`mx-4 mt-4 rounded-ctl px-3 py-2.5 text-[13px] ${
+              offline.length ? "bg-danger-soft text-danger" : allOk ? "bg-success-bg text-success" : "bg-warning-bg text-warning"
+            }`}
+          >
             {allOk ? (
-              <>에이전트 {agents.size}대, 수집원 {sources.length}개 모두 정상</>
+              <>에이전트 {list.length}대 모두 응답 중</>
             ) : (
               <>
-                {downAgents.length > 0 && <div>응답 없는 에이전트 {downAgents.length}대</div>}
-                {silent.length > 0 && <div>15분 넘게 조용한 수집원 {silent.length}개</div>}
+                {offline.length > 0 && <div>응답 없는 에이전트 {offline.length}대: {offline.map((a) => a.hostname).join(", ")}</div>}
+                {legacy.length > 0 && <div>하트비트를 보내지 않는 구버전 에이전트 {legacy.length}대 (재설치 필요)</div>}
               </>
             )}
           </div>
-          <ul className="px-4 py-3">
+          <ul className="px-4 pt-3">
+            {list.map((a) => (
+              <AgentRow key={a.agent_id} a={a} now={now} />
+            ))}
+          </ul>
+          <div className="mx-4 mt-2 border-t border-line pt-3 pb-1 text-xs font-semibold text-muted">수집원 (마지막 로그)</div>
+          <ul className="px-4 pb-3">
             {sources.map((s) => (
               <SourceRow key={`${s.hostname}/${s.dataset}`} s={s} now={now} />
             ))}
           </ul>
+          {quiet.length > 0 && (
+            <p className="px-4 pb-4 text-xs text-faint">
+              15분 넘게 새 로그가 없는 수집원 {quiet.length}개. 에이전트가 응답 중이면 해당 소스에 기록할 일이 없었던 것입니다.
+            </p>
+          )}
         </>
       )}
     </Card>
   );
 }
 
-function SourceRow({ s, now }: { s: SourceStats; now: number }) {
-  const age = now - new Date(s.last_seen).getTime();
-  const dot = age > SILENT_DANGER_MS ? "bg-danger" : age > SILENT_WARN_MS ? "bg-warning" : "bg-success";
+function AgentRow({ a, now }: { a: AgentView; now: number }) {
+  const dot = a.status === "online" ? "bg-success" : a.status === "offline" ? "bg-danger" : "bg-warning";
+  const beat = a.agent?.last_heartbeat;
   return (
     <li className="flex items-center gap-2.5 py-1.5 text-[13px]">
       <span className={`size-2 shrink-0 rounded-full ${dot}`} />
-      <Entity type="host" value={s.hostname} />
+      <Entity type="host" value={a.hostname} />
+      <span className={`text-xs ${a.status === "online" ? "text-muted" : a.status === "offline" ? "text-danger" : "text-warning"}`}>
+        {agentStatusKo[a.status]}
+      </span>
+      {a.agent && <span className="font-mono text-[11px] text-faint">v{a.agent.version}</span>}
+      {a.agent && a.agent.spool_pending > 0 && <span className="text-xs text-warning">미전송 {a.agent.spool_pending}묶음</span>}
+      <span className="ml-auto shrink-0 text-xs text-faint" title="마지막 하트비트">
+        {beat ? ago(beat, now) : a.last_log ? `로그 ${ago(a.last_log, now)}` : "–"}
+      </span>
+    </li>
+  );
+}
+
+function SourceRow({ s, now }: { s: SourceStats; now: number }) {
+  const age = now - new Date(s.last_seen).getTime();
+  return (
+    <li className="flex items-center gap-2.5 py-1 text-[13px]">
+      <span className="truncate text-fg-2">{s.hostname}</span>
       <span className="truncate text-muted">{datasetKo[s.dataset] ?? s.dataset}</span>
-      <span className={`ml-auto shrink-0 text-xs ${age > SILENT_WARN_MS ? "text-warning" : "text-faint"}`}>{ago(s.last_seen, now)}</span>
+      <span className="ml-auto shrink-0 text-xs text-faint">
+        {age > SILENT_WARN_MS ? "로그 없음 · " : ""}
+        {ago(s.last_seen, now)}
+      </span>
     </li>
   );
 }

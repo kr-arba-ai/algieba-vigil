@@ -1,10 +1,9 @@
 // Left navigation: menu groups, theme toggle, collection status card.
 
 import { Link } from "@tanstack/react-router";
-import { useStats } from "../api/queries";
+import { useAgents, useStats } from "../api/queries";
 import { fmtNum } from "../lib/format";
 import { setTheme, useTheme } from "../lib/theme";
-import { useNow } from "../lib/useNow";
 import { Logo } from "./Logo";
 
 interface Item {
@@ -41,9 +40,6 @@ const groups: { label: string; items: Item[] }[] = [
     ],
   },
 ];
-
-/** An agent counts as connected when it sent anything in this window. */
-const CONNECTED_MS = 5 * 60_000;
 
 export function Sidebar() {
   return (
@@ -106,15 +102,10 @@ function ThemeToggle() {
 
 function StatusCard() {
   const { data } = useStats();
-  const now = useNow();
-  const agents = new Map<string, number>();
-  for (const s of data?.sources ?? []) {
-    const t = new Date(s.last_seen).getTime();
-    agents.set(s.agent_id, Math.max(agents.get(s.agent_id) ?? 0, t));
-  }
-  const total = agents.size;
-  const connected = [...agents.values()].filter((t) => now - t < CONNECTED_MS).length;
-  const dot = !data ? "bg-faint" : connected === total ? "bg-success" : connected === 0 ? "bg-danger" : "bg-warning";
+  const { data: agents } = useAgents();
+  const total = agents?.length ?? 0;
+  const connected = agents?.filter((a) => a.status === "online").length ?? 0;
+  const dot = !agents ? "bg-faint" : connected === total ? "bg-success" : connected === 0 ? "bg-danger" : "bg-warning";
   const perMin = data ? Math.round(data.logs_last_5m / 5) : null;
 
   return (
@@ -123,7 +114,7 @@ function StatusCard() {
         <span className="text-muted">에이전트</span>
         <span className="flex items-center gap-1.5 font-medium text-fg-2">
           <span className={`size-2 rounded-full ${dot}`} />
-          <span className="num">{data ? `${connected}/${total}` : "–"}</span> 연결
+          <span className="num">{agents ? `${connected}/${total}` : "–"}</span> 연결
         </span>
       </div>
       <div className="mt-1.5 flex items-center justify-between">

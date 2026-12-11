@@ -3,6 +3,7 @@
 //! ClickHouse with `CREATE TABLE IF NOT EXISTS`, Postgres with sqlx
 //! migrations from `migrations/`.
 
+pub mod agents;
 pub mod logs;
 pub mod meta;
 
@@ -11,6 +12,7 @@ use std::time::Duration;
 use sqlx::postgres::{PgPool, PgPoolOptions};
 use tracing::info;
 
+pub use agents::AgentRecord;
 pub use logs::{LogFilter, LogStats, SourceStats};
 
 #[derive(Debug, thiserror::Error)]

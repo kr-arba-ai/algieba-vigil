@@ -8,6 +8,7 @@
 //! the config file.
 
 mod config;
+mod heartbeat;
 mod host;
 #[cfg(windows)]
 mod service;
@@ -97,6 +98,7 @@ pub async fn run(config_path: PathBuf, shutdown: impl std::future::Future<Output
 
     let shipper = Shipper::new(&cfg, agent_id)?;
     let shipping = tokio::spawn(shipper.run(rx));
+    let beating = tokio::spawn(heartbeat::run(heartbeat::Beat::new(&cfg, agent_id, &hostname)?, stop_rx.clone()));
 
     shutdown.await;
     info!("shutting down, flushing pending lines");
@@ -104,6 +106,7 @@ pub async fn run(config_path: PathBuf, shutdown: impl std::future::Future<Output
     for t in tails {
         let _ = t.await;
     }
+    let _ = beating.await;
     if tokio::time::timeout(Duration::from_secs(15), shipping).await.is_err() {
         warn!("shipper did not finish in 15s; unsent lines stay in memory only if not spooled");
     }

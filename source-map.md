@@ -1,6 +1,6 @@
 # source-map — Algieba Vigil
 
-최종 확인: 2026-12-11 · 측정 기준: git 추적 파일 73개, 약 6075줄 (Cargo.lock 제외)
+최종 확인: 2026-12-11 · 측정 기준: git 추적 파일 74개, 약 6116줄 (Cargo.lock 제외)
 읽지 않는 경로: `target/`, `Cargo.lock`
 
 ## 디렉터리
@@ -24,6 +24,7 @@
 | `deploy/windows/agent.toml.example` | Windows 호스트용 에이전트 설정 예시 (Security 채널, 이벤트 ID 목록) |
 | `deploy/windows/install-agent.ps1` | 관리자 PowerShell: 빌드(-Build) → Program Files 복사 → ProgramData 설정(최초만) → 서비스 `VigilAgent` 등록·시작, 업그레이드 겸용 |
 | `deploy/windows/uninstall-agent.ps1` | 서비스·바이너리 제거 (`-Purge`면 ProgramData까지) |
+| `deploy/linux/suricata/configure.sh` | Ubuntu suricata 패키지를 센서로 설정 (HOME_NET, af-packet+BPF, eve 축소, ET Open 룰, 재시작). 원본은 `suricata.yaml.dist` |
 | `deploy/linux/` | 호스트에서 실행되는 설치 파일: `install.sh`, `vigil-agent.service`(systemd), `agent.toml.example` |
 
 ## 파일별
@@ -117,5 +118,6 @@
 | 이벤트 처리(상태·담당·메모) | `vigil-server/src/triage.rs` |
 | 확인 화면 | `vigil-server/src/page.html` |
 | 에이전트 배포 (Linux) | `deploy/build-agent.ps1` → `deploy/install-agent.ps1 ubuntu@<host>` |
+| Suricata 센서 설정 | `deploy/linux/suricata/configure.sh <iface> <home_net>` (대상 호스트에서 sudo) |
 | 에이전트 배포 (Windows) | `deploy/windows/install-agent.ps1 -Build` (관리자) |
 | 기술 결정 확인 | `docs/TECH_STACK.md` |

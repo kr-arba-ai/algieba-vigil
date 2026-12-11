@@ -1,0 +1,99 @@
+// Route tree (code-based TanStack Router). Search params are validated here so
+// screens and entity links can rely on their types.
+
+import { createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
+import type { EventStatus } from "./api/types";
+import { Layout } from "./components/Layout";
+import { type Severity, severities, statuses } from "./lib/format";
+import { EventDetailPage, type EventTab, eventTabs } from "./pages/EventDetail";
+import { EventsPage } from "./pages/Events";
+import { LogSearchPage, type TimeRange, timeRanges } from "./pages/LogSearch";
+import { NotFound } from "./pages/NotFound";
+import { OverviewPage } from "./pages/Overview";
+import { placeholders, PlaceholderPage } from "./pages/Placeholder";
+import { SettingsPage } from "./pages/Settings";
+
+const str = (v: unknown): string | undefined => (typeof v === "string" && v.trim() !== "" ? v.trim() : undefined);
+const oneOf = <T extends string>(v: unknown, list: readonly T[]): T | undefined =>
+  list.includes(v as T) ? (v as T) : undefined;
+
+const rootRoute = createRootRoute({ component: Layout, notFoundComponent: NotFound });
+
+const overviewRoute = createRoute({ getParentRoute: () => rootRoute, path: "/", component: OverviewPage });
+
+export interface EventsSearch {
+  status?: EventStatus | "open";
+  sev?: Severity;
+  /** Any host / IP / user value; matches events that involve it. */
+  entity?: string;
+  /** Owner login, or "none" for unassigned. */
+  owner?: string;
+}
+const eventsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/events",
+  component: EventsPage,
+  validateSearch: (s: Record<string, unknown>): EventsSearch => ({
+    status: oneOf(s.status, [...statuses, "open"] as const),
+    sev: oneOf(s.sev, severities),
+    entity: str(s.entity),
+    owner: str(s.owner),
+  }),
+});
+
+export interface EventDetailSearch {
+  tab?: EventTab;
+}
+const eventDetailRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/events/$eventId",
+  component: EventDetailPage,
+  validateSearch: (s: Record<string, unknown>): EventDetailSearch => ({ tab: oneOf(s.tab, eventTabs) }),
+});
+
+export interface LogsSearch {
+  q?: string;
+  range?: TimeRange;
+  host?: string;
+  dataset?: string;
+  action?: string;
+  ip?: string;
+  user?: string;
+}
+const logsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/logs",
+  component: LogSearchPage,
+  validateSearch: (s: Record<string, unknown>): LogsSearch => ({
+    q: str(s.q),
+    range: oneOf(s.range, timeRanges),
+    host: str(s.host),
+    dataset: str(s.dataset),
+    action: str(s.action),
+    ip: str(s.ip),
+    user: str(s.user),
+  }),
+});
+
+const settingsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/settings", component: SettingsPage });
+
+const placeholderRoutes = placeholders.map((p) =>
+  createRoute({ getParentRoute: () => rootRoute, path: p.path, component: () => <PlaceholderPage info={p} /> }),
+);
+
+const routeTree = rootRoute.addChildren([
+  overviewRoute,
+  eventsRoute,
+  eventDetailRoute,
+  logsRoute,
+  settingsRoute,
+  ...placeholderRoutes,
+]);
+
+export const router = createRouter({ routeTree, defaultPreload: "intent", scrollRestoration: true });
+
+declare module "@tanstack/react-router" {
+  interface Register {
+    router: typeof router;
+  }
+}

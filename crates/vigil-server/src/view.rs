@@ -1,6 +1,6 @@
 //! Read endpoints: JSON for stats, logs (ClickHouse), alerts and events
-//! (PostgreSQL), and a small auto-refreshing HTML page. Temporary until the
-//! React UI exists.
+//! (PostgreSQL). The old single-file page stays at `/legacy` until the React
+//! UI (`web/`) covers everything it showed.
 //!
 //! Terms on screen: 로그 = log records, 알림 = alerts, 이벤트 = events.
 
@@ -10,6 +10,7 @@ use axum::http::StatusCode;
 use axum::response::Html;
 use serde::{Deserialize, Serialize};
 use tracing::error;
+use vigil_common::Timestamp;
 use vigil_common::alert::Alert;
 use vigil_common::entity::{Entity, EntityRole};
 use vigil_common::event::{Event, EventActivity};
@@ -27,6 +28,26 @@ pub struct LogsQuery {
     source_ip: Option<String>,
     /// `host.name`.
     host: Option<String>,
+    /// `event.dataset`, e.g. `linux.auth`.
+    dataset: Option<String>,
+    /// `user.name`.
+    user: Option<String>,
+    /// Free text, matched case-insensitively in the raw line.
+    q: Option<String>,
+    /// RFC 3339 bounds on `@timestamp`.
+    since: Option<String>,
+    until: Option<String>,
+}
+
+#[derive(Deserialize)]
+pub struct HoursQuery {
+    hours: Option<u32>,
+}
+
+#[derive(Serialize)]
+pub struct HourCount {
+    hour: Timestamp,
+    count: u64,
 }
 
 #[derive(Deserialize)]
@@ -99,7 +120,11 @@ pub struct Stats {
     total_alerts: u64,
     total_events: u64,
     open_events: u64,
+    /// Logs received in the last 5 minutes.
+    logs_last_5m: u64,
     sources: Vec<SourceStats>,
+    /// Server version, shown in the sidebar.
+    version: &'static str,
 }
 
 pub type ApiError = (StatusCode, String);
@@ -120,13 +145,29 @@ pub async fn stats(State(state): State<AppState>) -> ApiResult<Stats> {
         total_alerts: meta.alerts,
         total_events: meta.events,
         open_events: meta.open_events,
+        logs_last_5m: logs.last_5m,
         sources: logs.sources,
+        version: env!("CARGO_PKG_VERSION"),
     }))
 }
 
 pub async fn logs(State(state): State<AppState>, Query(q): Query<LogsQuery>) -> ApiResult<Vec<LogRecord>> {
     let nonempty = |s: Option<String>| s.filter(|v| !v.trim().is_empty()).map(|v| v.trim().to_owned());
-    let filter = LogFilter { action: nonempty(q.action), source_ip: nonempty(q.source_ip), host: nonempty(q.host) };
+    let time = |s: Option<String>, name: &str| -> Result<Option<Timestamp>, ApiError> {
+        nonempty(s)
+            .map(|v| v.parse::<Timestamp>().map_err(|e| (StatusCode::BAD_REQUEST, format!("{name}: {e}"))))
+            .transpose()
+    };
+    let filter = LogFilter {
+        action: nonempty(q.action),
+        source_ip: nonempty(q.source_ip),
+        host: nonempty(q.host),
+        dataset: nonempty(q.dataset),
+        user: nonempty(q.user),
+        text: nonempty(q.q),
+        since: time(q.since, "since")?,
+        until: time(q.until, "until")?,
+    };
     let limit = q.limit.unwrap_or(100).min(1_000);
     Ok(Json(state.store.logs(&filter, limit).await.map_err(unavailable)?))
 }
@@ -134,6 +175,23 @@ pub async fn logs(State(state): State<AppState>, Query(q): Query<LogsQuery>) -> 
 pub async fn alerts(State(state): State<AppState>, Query(q): Query<LimitQuery>) -> ApiResult<Vec<AlertRow>> {
     let limit = q.limit.unwrap_or(100).min(1_000);
     Ok(Json(rows(state.store.alerts(limit).await.map_err(unavailable)?)))
+}
+
+/// `GET /api/v1/alerts/hourly?hours=24`: alert counts per hour, gaps filled
+/// with zero, oldest first.
+pub async fn alerts_hourly(State(state): State<AppState>, Query(q): Query<HoursQuery>) -> ApiResult<Vec<HourCount>> {
+    let hours = q.hours.unwrap_or(24).clamp(1, 24 * 14);
+    let counts = state.store.alerts_per_hour(hours).await.map_err(unavailable)?;
+    let now = Timestamp::now();
+    let mut out = Vec::with_capacity(hours as usize);
+    for back in (0..hours).rev() {
+        let at = now - jiff::SignedDuration::from_hours(back as i64);
+        let hour = at.round(jiff::TimestampRound::new().smallest(jiff::Unit::Hour).mode(jiff::RoundMode::Trunc))
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+        let count = counts.iter().find(|(h, _)| *h == hour).map_or(0, |(_, n)| *n);
+        out.push(HourCount { hour, count });
+    }
+    Ok(Json(out))
 }
 
 pub async fn events(State(state): State<AppState>, Query(q): Query<LimitQuery>) -> ApiResult<Vec<EventView>> {
@@ -163,6 +221,21 @@ pub async fn event_detail(state: &AppState, id: EventId) -> ApiResult<EventDetai
     Ok(Json(EventDetail { event: event.into(), alerts: rows(alerts), activities }))
 }
 
-pub async fn page() -> Html<&'static str> {
+/// `GET /api/v1/events/{id}/logs`: the logs behind the event's alerts,
+/// newest first.
+pub async fn event_logs(State(state): State<AppState>, Path(id): Path<String>) -> ApiResult<Vec<LogRecord>> {
+    let id = parse_event_id(&id)?;
+    let (_, alerts) = state
+        .store
+        .event(id)
+        .await
+        .map_err(unavailable)?
+        .ok_or((StatusCode::NOT_FOUND, format!("{id} not found")))?;
+    let ids: Vec<_> = alerts.iter().flat_map(|(a, _)| a.log_ids.iter().copied()).collect();
+    Ok(Json(state.store.logs_by_ids(&ids, 500).await.map_err(unavailable)?))
+}
+
+/// The old single-file page, kept at `/legacy` for now.
+pub async fn legacy_page() -> Html<&'static str> {
     Html(include_str!("page.html"))
 }

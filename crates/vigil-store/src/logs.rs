@@ -59,6 +59,15 @@ pub struct LogFilter {
     pub action: Option<String>,
     pub source_ip: Option<String>,
     pub host: Option<String>,
+    /// `event.dataset`, e.g. `suricata.eve`.
+    pub dataset: Option<String>,
+    pub user: Option<String>,
+    /// Case-insensitive substring of the raw original line.
+    pub text: Option<String>,
+    /// `@timestamp` lower bound (inclusive).
+    pub since: Option<Timestamp>,
+    /// `@timestamp` upper bound (exclusive).
+    pub until: Option<Timestamp>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -75,6 +84,8 @@ pub struct LogStats {
     pub total: u64,
     /// Records a parser recognized (have `event.action`).
     pub parsed: u64,
+    /// Received in the last 5 minutes (ingest rate).
+    pub last_5m: u64,
     pub sources: Vec<SourceStats>,
 }
 
@@ -109,16 +120,39 @@ impl Store {
     pub async fn logs(&self, filter: &LogFilter, limit: usize) -> Result<Vec<LogRecord>> {
         let mut sql = String::from("SELECT doc FROM logs WHERE 1");
         let mut binds = Vec::new();
-        for (col, val) in [("action", &filter.action), ("source_ip", &filter.source_ip), ("host_name", &filter.host)] {
+        let exact = [
+            ("action", &filter.action),
+            ("source_ip", &filter.source_ip),
+            ("host_name", &filter.host),
+            ("dataset", &filter.dataset),
+            ("user_name", &filter.user),
+        ];
+        for (col, val) in exact {
             if let Some(v) = val {
                 sql.push_str(&format!(" AND {col} = ?"));
                 binds.push(v.clone());
             }
         }
+        if let Some(t) = &filter.text {
+            sql.push_str(" AND positionCaseInsensitiveUTF8(original, ?) > 0");
+            binds.push(t.clone());
+        }
+        let mut times = Vec::new();
+        if let Some(t) = filter.since {
+            sql.push_str(" AND ts >= fromUnixTimestamp64Micro(?)");
+            times.push(t.as_microsecond());
+        }
+        if let Some(t) = filter.until {
+            sql.push_str(" AND ts < fromUnixTimestamp64Micro(?)");
+            times.push(t.as_microsecond());
+        }
         sql.push_str(" ORDER BY ts DESC, ingested_at DESC LIMIT ?");
         let mut q = self.ch.query(&sql);
         for b in binds {
             q = q.bind(b);
+        }
+        for t in times {
+            q = q.bind(t);
         }
         let rows = q.bind(limit as u64).fetch_all::<DocRow>().await?;
         rows.iter().map(|r| serde_json::from_str(&r.doc).map_err(StoreError::from)).collect()
@@ -151,6 +185,11 @@ impl Store {
             .fetch_all::<SourceRow>()
             .await?;
         let parsed: u64 = self.ch.query("SELECT count() FROM logs WHERE action != ''").fetch_one().await?;
+        let last_5m: u64 = self
+            .ch
+            .query("SELECT count() FROM logs WHERE ingested_at > now64(6) - INTERVAL 5 MINUTE")
+            .fetch_one()
+            .await?;
         let sources = rows
             .into_iter()
             .map(|r| {
@@ -163,6 +202,6 @@ impl Store {
                 })
             })
             .collect::<Result<Vec<_>>>()?;
-        Ok(LogStats { total: sources.iter().map(|s| s.count).sum(), parsed, sources })
+        Ok(LogStats { total: sources.iter().map(|s| s.count).sum(), parsed, last_5m, sources })
     }
 }

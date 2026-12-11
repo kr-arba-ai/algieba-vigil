@@ -7,6 +7,7 @@ use sqlx::postgres::PgRow;
 use sqlx::types::Json;
 use vigil_common::alert::Alert;
 use vigil_common::event::{Event, EventActivity};
+use vigil_common::Timestamp;
 use vigil_common::ids::EventId;
 
 use crate::{Result, Store, StoreError, ts_text};
@@ -178,6 +179,26 @@ impl Store {
             .collect::<Result<Vec<_>>>()?;
         let max: Option<i64> = sqlx::query_scalar("SELECT max(id) FROM events").fetch_one(&self.pg).await?;
         Ok((recent, max.unwrap_or(0) as u64))
+    }
+
+    /// Alerts per hour for the last `hours` hours, oldest first. Hours with
+    /// no alerts are left out; the caller fills the gaps.
+    pub async fn alerts_per_hour(&self, hours: u32) -> Result<Vec<(Timestamp, u64)>> {
+        let rows = sqlx::query(
+            "SELECT to_json(date_trunc('hour', detected_at))#>>'{}' AS hour, count(*) AS n FROM alerts
+             WHERE detected_at > now() - make_interval(hours => $1)
+             GROUP BY 1 ORDER BY 1",
+        )
+        .bind(hours as i32)
+        .fetch_all(&self.pg)
+        .await?;
+        rows.iter()
+            .map(|r| {
+                let hour: String = r.try_get("hour")?;
+                let hour = hour.parse::<Timestamp>().map_err(|e| StoreError::Data(e.to_string()))?;
+                Ok((hour, r.try_get::<i64, _>("n")? as u64))
+            })
+            .collect()
     }
 
     pub async fn meta_counts(&self) -> Result<MetaCounts> {

@@ -1,0 +1,136 @@
+@import "tailwindcss";
+
+/* Semantic colors. Components use these through the Tailwind names below
+   (bg-surface, text-muted, border-line ...), never raw hex values. */
+:root {
+  --bg: #f5f6f8;
+  --surface: #ffffff;
+  --surface-2: #f3f5f8;
+  --border: #e4e8ee;
+  --border-strong: #d3d9e1;
+  --text: #161b22;
+  --text-2: #343c48;
+  --muted: #5d6876;
+  --faint: #8a93a0;
+  --accent: #a66a00;
+  --accent-strong: #7a4e00;
+  --accent-soft: #fbf1dc;
+  --gold: #f5b544;
+  --success: #1c8a4e;
+  --success-bg: #c9e8d6;
+  --danger: #cc3333;
+  --danger-bg: #f1c8c8;
+  --danger-soft: #fdf0ea;
+  --warning: #bf5f06;
+  --warning-bg: #fbe3cc;
+  --info: #1f5fc4;
+  --info-bg: #dbe7fb;
+  --yellow: #8f7300;
+  --yellow-bg: #f6edc2;
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --bg: #0e1116;
+  --surface: #161b22;
+  --surface-2: #11161d;
+  --border: #222a35;
+  --border-strong: #2a3240;
+  --text: #e6e9ef;
+  --text-2: #c9d1dc;
+  --muted: #9aa4b2;
+  --faint: #6b7480;
+  --accent: #f5b544;
+  --accent-strong: #ffd27a;
+  --accent-soft: #1a2130;
+  --gold: #f5b544;
+  --success: #4fd18b;
+  --success-bg: #234a35;
+  --danger: #ff6b6b;
+  --danger-bg: #5a2a2a;
+  --danger-soft: #20140f;
+  --warning: #ff9f43;
+  --warning-bg: #4a3220;
+  --info: #7db8ff;
+  --info-bg: #1c2c44;
+  --yellow: #f5d76e;
+  --yellow-bg: #3d3620;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--border);
+  --color-line-strong: var(--border-strong);
+  --color-fg: var(--text);
+  --color-fg-2: var(--text-2);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-soft: var(--accent-soft);
+  --color-gold: var(--gold);
+  --color-success: var(--success);
+  --color-success-bg: var(--success-bg);
+  --color-danger: var(--danger);
+  --color-danger-bg: var(--danger-bg);
+  --color-danger-soft: var(--danger-soft);
+  --color-warning: var(--warning);
+  --color-warning-bg: var(--warning-bg);
+  --color-info: var(--info);
+  --color-info-bg: var(--info-bg);
+  --color-yellow: var(--yellow);
+  --color-yellow-bg: var(--yellow-bg);
+
+  --font-sans: "IBM Plex Sans KR", system-ui, sans-serif;
+  --font-brand: "Space Grotesk", "IBM Plex Sans KR", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  --radius-card: 12px;
+  --radius-ctl: 8px;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Shared building blocks kept here so screens stay short. */
+@layer components {
+  .card {
+    @apply rounded-card border border-line bg-surface;
+  }
+  .ctl {
+    @apply h-9 rounded-ctl border border-line-strong bg-surface px-3 text-sm text-fg outline-none
+      placeholder:text-faint focus:border-accent;
+  }
+  .btn {
+    @apply inline-flex h-9 items-center gap-1.5 rounded-ctl border border-line-strong bg-surface px-3 text-sm
+      font-medium text-fg-2 hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply inline-flex h-9 items-center gap-1.5 rounded-ctl bg-gold px-3 text-sm font-semibold text-[#2a1c00]
+      hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .num {
+    font-family: var(--font-brand);
+    font-variant-numeric: tabular-nums;
+  }
+  .th {
+    @apply border-b border-line px-3 py-2 text-left text-xs font-semibold whitespace-nowrap text-muted;
+  }
+  .td {
+    @apply border-b border-line px-3 py-2 align-top;
+  }
+}

@@ -1,7 +1,7 @@
 # source-map — Algieba Vigil
 
-최종 확인: 2026-12-11 · 측정 기준: git 추적 파일 78개, 약 6809줄 (Cargo.lock 제외)
-읽지 않는 경로: `target/`, `Cargo.lock`
+최종 확인: 2026-12-11 · 측정 기준: git 추적 파일 125개, 약 10178줄 (Cargo.lock, web/package-lock.json 제외)
+읽지 않는 경로: `target/`, `Cargo.lock`, `web/node_modules/`, `web/dist/`, `web/package-lock.json`
 
 ## 디렉터리
 
@@ -16,6 +16,7 @@
 | `crates/vigil-detect/` | 탐지 룰(임계치·순서)과 알림→이벤트 묶기 |
 | `crates/vigil-store/` | 저장소: 로그는 ClickHouse, 알림·이벤트는 PostgreSQL |
 | `crates/vigil-ai/` | AI 분석: Prompt 가명 처리, 이벤트 문맥, Claude Messages API 클라이언트 |
+| `web/` | 웹 UI (React + Vite + TS, TanStack Router/Query/Table, Tailwind 4, ECharts). `npm run build` → `web/dist`를 서버가 서빙. `node_modules/`, `dist/`는 읽지 않음 |
 | `crates/vigil-{soar,vuln}/` | 아직 골격(lib.rs 12줄)만 있음 |
 | `deploy/build-agent.ps1` | 이 PC에서 Linux 에이전트 크로스 빌드(zigbuild, glibc 2.31) → `dist/vigil-agent-linux-x86_64.tar.gz` |
 | `deploy/install-agent.ps1` | 패키지를 `user@host`로 scp 후 설치·재시작 (설정 파일 유지) |
@@ -69,8 +70,9 @@
 | `state.rs` | `AppState`: `Store` + 탐지 파이프라인(`Detector`, `EventGrouper`), `ingest()`(로그 저장 실패 시 503, 생성·알림 추가 이력), `apply_to_event()`, 시작 시 열린 이벤트 복원 |
 | `ai.rs` | `POST /api/v1/events/{id}/ai-analysis`: 문맥 → 가명 → Claude → 복원 → 이력(`AiAnalysis`), 보낸 내용·대응표 반환. 키 없으면 503 |
 | `triage.rs` | 이벤트 처리: `patch_event`(상태·담당자·판정, 종료엔 판정 필수), `add_note`, 변경마다 이력 기록 |
-| `view.rs` | `stats/logs/alerts/events/event/page`, `EventView`(위험도 라벨 "40 중간", 출발지/목적지 IP 구분), `event_detail()`(알림·이력 포함), DB 오류 시 503 |
-| `page.html` | 확인용 화면(카드·이벤트·알림·호스트·로그+필터, 이벤트 상세·처리 패널, AI로 분석하기 버튼·결과·보낸 내용), `include_str!` |
+| `web.rs` | `with_ui()`: `web/dist`(`VIGIL_WEB_DIR`) 정적 서빙 + SPA 폴백(index.html), `/assets` 장기 캐시, 없는 `/api/*`는 404 |
+| `view.rs` | `stats`(+`logs_last_5m`, `version`)`/logs`(q·dataset·user·since·until)`/alerts/alerts_hourly/events/event/event_logs/legacy_page`, `EventView`(위험도 라벨 "40 중간", 출발지/목적지 IP 구분), `event_detail()`(알림·이력 포함), DB 오류 시 503 |
+| `page.html` | 예전 확인용 화면, `/legacy`에서만 (카드·이벤트·알림·호스트·로그+필터, 이벤트 상세·처리 패널, AI로 분석하기 버튼·결과·보낸 내용), `include_str!` |
 
 ### vigil-ai/src
 | 파일 | 용도 · 핵심 심볼 |
@@ -92,21 +94,46 @@
 | 파일 | 용도 · 핵심 심볼 |
 |---|---|
 | `src/lib.rs` | `Store::connect()`(마이그레이션·DDL 적용), `StoreConfig`, `StoreError` |
-| `src/logs.rs` | ClickHouse `logs`: `insert_logs()`, `logs(LogFilter)`, `logs_by_ids()`, `log_stats()` |
-| `src/meta.rs` | PostgreSQL: `save_event/save_alert`(업서트), `update_event()`, `add_activity/activities`, `alerts/events/event`, `recent_open_events()`, `meta_counts()` |
+| `src/logs.rs` | ClickHouse `logs`: `insert_logs()`, `logs(LogFilter)`(정확 일치 + 원본 부분 문자열 + 시간 범위), `logs_by_ids()`, `log_stats()` |
+| `src/meta.rs` | PostgreSQL: `save_event/save_alert`(업서트), `update_event()`, `add_activity/activities`, `alerts/events/event`, `recent_open_events()`, `alerts_per_hour()`, `meta_counts()` |
 | `schema/clickhouse.sql` | `logs` 테이블 (MergeTree, 일 파티션, TTL) |
 | `migrations/0001_alerts_events.sql` | `events`, `alerts` 테이블 (sqlx 마이그레이션) |
 | `migrations/0002_event_activities.sql` | `event_activities` 이력 테이블 |
+
+### web/src
+| 파일 | 용도 · 핵심 심볼 |
+|---|---|
+| `main.tsx` | 폰트(@fontsource) 로드, QueryClient·Router 마운트 |
+| `router.tsx` | 라우트 트리, 검색 파라미터 타입(`EventsSearch`, `LogsSearch`, `EventDetailSearch`) |
+| `styles.css` | 라이트/다크 CSS 변수 → Tailwind 색 이름(`bg-surface`, `text-muted` …), `.card/.ctl/.btn` |
+| `api/types.ts` · `client.ts` | 서버 JSON 타입, `api.*` 호출, `ApiError`(network/http) |
+| `api/queries.ts` · `queryClient.ts` | 쿼리 키·폴링(`POLL_MS` 5초)·변경 훅 |
+| `api/connection.ts` | 연속 실패 수 추적, 3회부터 "연결 끊김" (`FAIL_THRESHOLD`) |
+| `lib/format.ts` | 시간·위험도 라벨(`severityOf`)·한국어 라벨 |
+| `lib/theme.ts` · `analyst.ts` · `useNow.ts` | 테마(`vigil-theme`), 분석가 이름(`vigil-analyst`), 현재 시각 |
+| `components/Sidebar.tsx` | 메뉴 그룹, 테마 토글, 에이전트·수집 상태 카드 |
+| `components/Layout.tsx` | `Layout`, `PageHeader`, `Page` |
+| `components/Entity.tsx` | 엔터티 피벗 메뉴(로그 검색·관련 이벤트·복사), `EntityList` |
+| `components/LogTable.tsx` | 로그 표 + 행 펼침(파싱 필드·원본) |
+| `components/Chips.tsx` · `States.tsx` · `Tabs.tsx` · `Echart.tsx` · `RefreshIndicator.tsx` · `Logo.tsx` | 공용 표시 요소 |
+| `pages/Overview.tsx` (+`overview/AlertTrend.tsx`) | 보안 개요: 처리할 일, 수집 상태, 시간별 알림 차트(지연 로드) |
+| `pages/Events.tsx` | 이벤트 목록·필터(상태·위험도·엔터티·담당자), `FilterChip` |
+| `pages/EventDetail.tsx` + `pages/event/*` | 상세 4탭: 개요(`TriageCard`, `NotesCard`, `AiPanel`), 알림, 로그, 이력 |
+| `pages/LogSearch.tsx` | 로그 검색(문자열·기간·호스트·소스·동작·IP·사용자) |
+| `pages/Placeholder.tsx` · `Settings.tsx` · `NotFound.tsx` | 준비 중 화면들, 분석가 이름 설정 |
 
 ## 라우트 (vigil-server)
 
 | 메서드 · 경로 | 처리 |
 |---|---|
-| `GET /` | 확인용 HTML (2초 자동 갱신) |
+| `GET /*` (API 외) | 웹 UI (`web/dist`, SPA 폴백) |
+| `GET /legacy` | 예전 확인용 HTML |
 | `GET /healthz` | `ok` |
 | `POST /api/v1/ingest` | `ingest::ingest` |
 | `GET /api/v1/stats` | `view::stats` |
-| `GET /api/v1/logs?limit=N&action=&source_ip=&host=` | `view::logs` (정규화 로그, 최신순, 최대 1000) |
+| `GET /api/v1/logs?limit=N&q=&action=&source_ip=&host=&dataset=&user=&since=&until=` | `view::logs` (정규화 로그, 최신순, 최대 1000) |
+| `GET /api/v1/alerts/hourly?hours=24` | `view::alerts_hourly` (빈 시간은 0) |
+| `GET /api/v1/events/{id}/logs` | `view::event_logs` (알림 근거 로그) |
 | `GET /api/v1/alerts?limit=N` | `view::alerts` (최신순, `event_id` 포함) |
 | `GET /api/v1/events` | `view::events` (최신순, `risk_label`·IP·사용자 포함) |
 | `GET /api/v1/events/{id}` | `view::event` (`EVT-0001` 또는 `1`, 알림·이력 포함) |
@@ -126,7 +153,8 @@
 | 새 로그 형식 파싱 | `vigil-server/src/parse/mod.rs` → 소스별 파일 |
 | 이벤트 묶기·위험도 | `vigil-detect/src/group.rs` |
 | 이벤트 처리(상태·담당·메모) | `vigil-server/src/triage.rs` |
-| 확인 화면 | `vigil-server/src/page.html` |
+| 웹 화면 | `web/src/router.tsx` → `web/src/pages/*`; 개발은 `cd web; npm run dev` (5173 → 7514 프록시) |
+| 화면용 API 추가 | `vigil-server/src/view.rs` → `web/src/api/client.ts`, `types.ts`, `queries.ts` |
 | 에이전트 배포 (Linux) | `deploy/build-agent.ps1` → `deploy/install-agent.ps1 ubuntu@<host>` |
 | Suricata 센서 설정 | `deploy/linux/suricata/configure.sh <iface> <home_net>` (대상 호스트에서 sudo) |
 | 에이전트 배포 (Windows) | `deploy/windows/install-agent.ps1 -Build` (관리자) |

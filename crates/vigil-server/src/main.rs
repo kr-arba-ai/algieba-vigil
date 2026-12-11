@@ -12,6 +12,7 @@
 //! - `VIGIL_LOG_RETENTION_DAYS` (default 30)
 //! - `ANTHROPIC_API_KEY`: turns on the AI analysis button;
 //!   `VIGIL_AI_MODEL` (default `claude-opus-5-5`)
+//! - `VIGIL_WEB_DIR`: built React UI (default `web/dist`)
 
 mod ai;
 mod ingest;
@@ -19,6 +20,7 @@ mod parse;
 mod state;
 mod triage;
 mod view;
+mod web;
 
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -91,17 +93,18 @@ fn analyzer() -> Result<Option<Arc<dyn Analyzer>>> {
 }
 
 fn router(state: AppState) -> Router {
-    Router::new()
-        .route("/", get(view::page))
+    let api = Router::new()
+        .route("/legacy", get(view::legacy_page))
         .route("/healthz", get(|| async { "ok" }))
         .route("/api/v1/ingest", post(ingest::ingest))
         .route("/api/v1/stats", get(view::stats))
         .route("/api/v1/logs", get(view::logs))
         .route("/api/v1/alerts", get(view::alerts))
+        .route("/api/v1/alerts/hourly", get(view::alerts_hourly))
         .route("/api/v1/events", get(view::events))
         .route("/api/v1/events/{id}", get(view::event).patch(triage::patch_event))
+        .route("/api/v1/events/{id}/logs", get(view::event_logs))
         .route("/api/v1/events/{id}/notes", post(triage::add_note))
-        .route("/api/v1/events/{id}/ai-analysis", post(ai::analyze_event))
-        .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
-        .with_state(state)
+        .route("/api/v1/events/{id}/ai-analysis", post(ai::analyze_event));
+    web::with_ui(api).layer(DefaultBodyLimit::max(MAX_BODY_BYTES)).with_state(state)
 }

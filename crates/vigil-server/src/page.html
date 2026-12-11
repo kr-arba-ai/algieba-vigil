@@ -86,8 +86,8 @@ function closeEvent(){openEvt=null;detail.style.display='none'}
 function aiView(a){
  if(!a)return '';const r=a.result;
  return `<div class="ai"><div><span class="v-${r.verdict}">${verdictKo[r.verdict]||'판정 없음'}</span> · ${esc(r.summary)}</div>
- ${r.techniques.length?`<div class="muted">ATT&amp;CK: ${r.techniques.map(esc).join(', ')}</div>`:''}
- ${r.next_steps.length?`<div><b>다음 조치</b><ol>${r.next_steps.map(x=>`<li>${esc(x)}</li>`).join('')}</ol></div>`:''}
+ ${(r.techniques||[]).length?`<div class="muted">ATT&amp;CK: ${r.techniques.map(esc).join(', ')}</div>`:''}
+ ${(r.next_steps||[]).length?`<div><b>다음 조치</b><ol>${r.next_steps.map(x=>`<li>${esc(x)}</li>`).join('')}</ol></div>`:''}
  <div class="muted">${esc(r.model)} · 입력 ${r.input_tokens} / 출력 ${r.output_tokens} 토큰 · 로그 ${a.log_count}건 · 가명 ${a.mappings.length}개</div>
  <details><summary>AI에 보낸 내용 (가명 처리됨)</summary><pre>${esc(a.sent_context)}</pre>
  <div class="muted">${a.mappings.map(([o,p])=>`${esc(p)} = ${esc(o)}`).join(' · ')} (이 대응표는 서버에만 있습니다)</div></details></div>`;
@@ -115,8 +115,17 @@ async function addNote(){
 function clearF(){f_action.value='';f_ip.value='';f_host.value='';tick()}
 document.addEventListener('click',e=>{const ds=e.target.dataset||{};if(ds.ip){f_ip.value=ds.ip;tick()}if(ds.evt){showEvent(ds.evt)}});
 [f_action,f_ip,f_host].forEach(x=>x.addEventListener('change',tick));
-async function j(u){return (await fetch(u)).json()}
+// Network failure -> "연결 끊김"; anything else (HTTP error, a bug while
+// drawing) is shown as an error instead of pretending the server is gone.
+class NetError extends Error{}
+async function j(u){
+ let r;try{r=await fetch(u)}catch(e){throw new NetError(e.message)}
+ if(!r.ok)throw new Error(`${u} → HTTP ${r.status}`);
+ return r.json();
+}
+let ticking=false;
 async function tick(){
+ if(ticking)return;ticking=true;
  try{
   const s=await j('/api/v1/stats');
   c_logs.textContent=s.total_logs;c_batches.textContent=s.total_batches;c_parsed.textContent=s.total_parsed;c_alerts.textContent=s.total_alerts;
@@ -125,11 +134,14 @@ async function tick(){
   const ev=await j('/api/v1/events');
   events.innerHTML=ev.length?ev.map(e=>`<tr><td><a class="f" data-evt="${e.id}">${evt(e.id)}</a></td><td>${esc(e.title)}</td><td><span class="sev ${sev(e.risk_score)}">${esc(e.risk_label)}</span></td><td>${st[e.status]||e.status}${e.resolution?' ('+(res[e.resolution]||e.resolution)+')':''}</td><td>${esc(e.owner||'')}</td><td>${e.source_ips.map(ipLink).join(', ')}</td><td>${e.user_names.map(esc).join(', ')}</td><td>${t(e.first_seen)}</td><td>${t(e.last_seen)}</td><td>${e.alert_count}</td></tr>`).join(''):'<tr><td colspan="10" class="muted">없음</td></tr>';
   const al=await j('/api/v1/alerts?limit=20');
-  alerts.innerHTML=al.length?al.map(a=>`<tr><td>${t(a.detected_at)}</td><td>${esc(a.rule.title)}</td><td><span class="lvl-${a.rule.level}">${a.rule.level}</span></td><td>${ipLink(a.group_key)}</td><td>${a.log_ids.length}</td><td><a class="f" data-evt="${a.event_id}">${evt(a.event_id)}</a></td><td>${a.rule.techniques.join(', ')}</td></tr>`).join(''):'<tr><td colspan="7" class="muted">없음</td></tr>';
+  alerts.innerHTML=al.length?al.map(a=>`<tr><td>${t(a.detected_at)}</td><td>${esc(a.rule.title)}</td><td><span class="lvl-${a.rule.level}">${a.rule.level}</span></td><td>${ipLink(a.group_key)}</td><td>${a.log_ids.length}</td><td><a class="f" data-evt="${a.event_id}">${evt(a.event_id)}</a></td><td>${(a.rule.techniques||[]).join(', ')}</td></tr>`).join(''):'<tr><td colspan="7" class="muted">없음</td></tr>';
   const q=new URLSearchParams({limit:50,action:f_action.value,source_ip:f_ip.value,host:f_host.value});
   const l=await j('/api/v1/logs?'+q);
   logs.innerHTML=l.map(x=>`<tr><td>${t(x['@timestamp'])}</td><td>${esc(x.host.name)}</td><td>${esc(x.event.action||'')}</td><td>${esc(x.user?x.user.name:'')}</td><td>${x.source&&x.source.ip?ipLink(x.source.ip):''}</td><td class="p">${esc(x.event.original)}</td></tr>`).join('');
- }catch(e){c_ts.textContent='연결 끊김'}
+ }catch(e){
+  console.error(e);
+  c_ts.textContent=e instanceof NetError?'연결 끊김':'화면 오류 (콘솔 참고)';
+ }finally{ticking=false}
 }
 tick();setInterval(tick,2000);
 </script></body></html>

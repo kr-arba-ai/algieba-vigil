@@ -1,0 +1,23 @@
+title: Sudo로 내려받기 도구 실행
+id: aegis-lnx-sudo-download
+author: Algieba Vigil
+date: 2026-12-12
+status: experimental
+description: root 권한으로 curl·wget을 실행했습니다. 공격 도구를 내려받아 바로 실행하는 패턴입니다.
+tags:
+  - attack.command_and_control
+  - attack.t1105
+logsource:
+  product: linux
+  service: auth
+detection:
+  sudo:
+    event.action: sudo-command
+  tool:
+    process.command_line|contains:
+      - 'curl '
+      - 'wget '
+  condition: sudo and tool
+falsepositives:
+  - 설치 스크립트를 쓰는 정상 설치
+level: medium

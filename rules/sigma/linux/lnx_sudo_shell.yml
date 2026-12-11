@@ -1,0 +1,36 @@
+title: Sudo로 셸 실행
+id: aegis-lnx-sudo-shell
+author: Algieba Vigil
+date: 2026-12-12
+status: experimental
+description: sudo로 root 셸을 띄웠습니다. 관리 작업일 수도 있지만, 탈취한 계정으로 권한을 올릴 때 가장 먼저 하는 일입니다.
+references:
+  - https://attack.mitre.org/techniques/T1548/003/
+tags:
+  - attack.privilege_escalation
+  - attack.t1548.003
+logsource:
+  product: linux
+  service: auth
+detection:
+  sudo:
+    event.action: sudo-command
+  shell_end:
+    process.command_line|endswith:
+      - /bin/bash
+      - /bin/sh
+      - /bin/zsh
+      - /bin/dash
+      - /bin/su
+      - /usr/bin/su
+  shell_any:
+    process.command_line|contains:
+      - '/bin/su '
+      - 'bash -i'
+  automation:
+    user.name:
+      - ansible
+  condition: sudo and (shell_end or shell_any) and not automation
+falsepositives:
+  - 관리자의 정상 작업
+level: high

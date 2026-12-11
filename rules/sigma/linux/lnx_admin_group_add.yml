@@ -1,0 +1,24 @@
+title: 계정이 sudo·wheel 그룹에 추가됨
+id: aegis-lnx-admin-group-add
+author: Algieba Vigil
+date: 2026-12-12
+status: experimental
+description: usermod/gpasswd로 계정이 관리자 그룹(sudo, wheel, admin)에 들어갔습니다.
+tags:
+  - attack.persistence
+  - attack.privilege_escalation
+  - attack.t1098
+logsource:
+  product: linux
+  service: auth
+detection:
+  keywords:
+    - "to group 'sudo'"
+    - "to group 'wheel'"
+    - "to group 'admin'"
+    - 'to group sudo'
+    - 'to group wheel'
+  condition: keywords
+falsepositives:
+  - 새 관리자 등록
+level: high

@@ -20,6 +20,8 @@ use vigil_common::module::{Analyzer, Detector};
 use vigil_common::raw::RawLog;
 use vigil_detect::group::EventGrouper;
 use vigil_detect::bruteforce::{self, BruteForce};
+use vigil_detect::catalog::Rules;
+use vigil_detect::sigma::SigmaDetector;
 use vigil_detect::suricata::SuricataAlerts;
 use vigil_store::{Store, StoreError};
 
@@ -35,6 +37,8 @@ pub struct AppState {
     pub ai: Option<Arc<dyn Analyzer>>,
     /// Failed-login counters (memory only; a restart clears them).
     pub lockout: crate::auth::Lockout,
+    /// Aegis: loaded Sigma rules and the on/off switch for every rule.
+    pub rules: Rules,
     pipeline: Arc<Mutex<Pipeline>>,
     batches: Arc<AtomicU64>,
 }
@@ -55,7 +59,8 @@ struct Changes {
 
 impl AppState {
     /// Connects detection to the store and restores open events.
-    pub async fn new(store: Store, ai: Option<Arc<dyn Analyzer>>) -> Result<Self, StoreError> {
+    pub async fn new(store: Store, ai: Option<Arc<dyn Analyzer>>, rules: Rules) -> Result<Self, StoreError> {
+        rules.switch.replace_disabled(store.disabled_rules().await?);
         let mut grouper = EventGrouper::new(GROUP_WINDOW_SECS);
         let (recent, max_id) = store.recent_open_events(GROUP_WINDOW_SECS).await?;
         info!(open_events = recent.len(), max_event_id = max_id, "restored event grouping");
@@ -64,11 +69,13 @@ impl AppState {
             store,
             ai,
             lockout: Default::default(),
+            rules: rules.clone(),
             pipeline: Arc::new(Mutex::new(Pipeline {
                 detectors: vec![
                     Box::new(BruteForce::with_defaults(bruteforce::SSH)),
                     Box::new(BruteForce::with_defaults(bruteforce::WINDOWS_LOGON)),
                     Box::new(SuricataAlerts::default()),
+                    Box::new(SigmaDetector::new(rules)),
                 ],
                 grouper,
             })),
@@ -127,6 +134,9 @@ impl AppState {
         for rec in records {
             for det in p.detectors.iter_mut() {
                 for alert in det.observe(rec) {
+                    if !self.rules.switch.allows(&alert.rule.id.0) {
+                        continue;
+                    }
                     let is_new_alert = p.grouper.placed(alert.id).is_none();
                     let event = p.grouper.add(&alert).clone();
                     if is_new_alert {

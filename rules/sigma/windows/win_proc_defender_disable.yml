@@ -1,0 +1,23 @@
+title: Defender 실시간 보호 끄기·예외 추가
+id: aegis-win-defender-disable
+author: Algieba Vigil
+date: 2026-12-12
+status: experimental
+description: PowerShell로 Microsoft Defender 실시간 보호를 끄거나 검사 예외를 추가합니다.
+tags:
+  - attack.defense_evasion
+  - attack.t1562.001
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|contains:
+      - DisableRealtimeMonitoring
+      - DisableBehaviorMonitoring
+      - DisableIOAVProtection
+      - Add-MpPreference -ExclusionPath
+  condition: selection
+falsepositives:
+  - 성능 문제로 예외를 추가하는 관리자
+level: high

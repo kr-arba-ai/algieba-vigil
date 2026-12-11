@@ -13,6 +13,7 @@
 //! - `ANTHROPIC_API_KEY`: turns on the AI analysis button;
 //!   `VIGIL_AI_MODEL` (default `claude-opus-5-5`)
 //! - `VIGIL_WEB_DIR`: built React UI (default `web/dist`)
+//! - `VIGIL_RULES_DIR`: Aegis Sigma rule files (default `rules/sigma`)
 //! - `VIGIL_ADMIN_PASSWORD` (+ `VIGIL_ADMIN_USER`, default `arba`): creates
 //!   the first admin when there are no accounts yet
 //! - `VIGIL_COOKIE_SECURE=1`: mark the session cookie `Secure` (HTTPS only)
@@ -22,6 +23,7 @@ mod ai;
 mod auth;
 mod ingest;
 mod parse;
+mod rules;
 mod state;
 mod triage;
 mod view;
@@ -62,7 +64,10 @@ async fn main() -> Result<()> {
     let store = Store::connect(&store_config()?).await.context("connecting storage")?;
     auth::bootstrap(&store).await.context("creating the first admin")?;
     auth::spawn_session_pruner(store.clone());
-    let app = router(AppState::new(store, analyzer()?).await.context("restoring detection state")?);
+    let rules_dir = std::env::var("VIGIL_RULES_DIR").unwrap_or_else(|_| "rules/sigma".into());
+    let rules = vigil_detect::catalog::Rules::load(std::path::Path::new(&rules_dir));
+    rules::log_load(&rules.current());
+    let app = router(AppState::new(store, analyzer()?, rules).await.context("restoring detection state")?);
     let listener = tokio::net::TcpListener::bind(listen)
         .await
         .with_context(|| format!("binding {listen}"))?;
@@ -110,6 +115,10 @@ fn router(state: AppState) -> Router {
         .route("/api/v1/users", get(auth::list_users).post(auth::create_user))
         .route("/api/v1/users/{id}", patch(auth::patch_user))
         .route("/api/v1/agents", get(agents::agents))
+        .route("/api/v1/rules", get(rules::list))
+        .route("/api/v1/rules/reload", post(rules::reload))
+        .route("/api/v1/rules/test", post(rules::test))
+        .route("/api/v1/rules/{id}", get(rules::detail).patch(rules::patch))
         .route("/api/v1/stats", get(view::stats))
         .route("/api/v1/logs", get(view::logs))
         .route("/api/v1/alerts", get(view::alerts))

@@ -1,0 +1,19 @@
+title: 계정 잠김
+id: aegis-win-account-lockout
+author: Algieba Vigil
+date: 2026-12-12
+status: experimental
+description: 로그인 실패가 쌓여 계정이 잠겼습니다(4740). 비밀번호 대입이 진행 중일 수 있습니다.
+tags:
+  - attack.credential_access
+  - attack.t1110
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    EventID: 4740
+  condition: selection
+falsepositives:
+  - 비밀번호를 잊은 사용자
+level: medium

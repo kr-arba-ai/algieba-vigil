@@ -24,6 +24,7 @@ pub mod log;
 pub mod module;
 pub mod raw;
 pub mod risk;
+pub mod winxml;
 
 pub use error::{Error, Result};
 

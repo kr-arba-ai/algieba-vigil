@@ -1,0 +1,19 @@
+title: 새 로컬 계정 생성
+id: aegis-win-user-created
+author: Algieba Vigil
+date: 2026-12-12
+status: experimental
+description: 로컬 사용자 계정이 만들어졌습니다(4720).
+tags:
+  - attack.persistence
+  - attack.t1136.001
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    EventID: 4720
+  condition: selection
+falsepositives:
+  - 정상적인 계정 생성
+level: medium

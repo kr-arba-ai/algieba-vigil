@@ -1,0 +1,25 @@
+title: Sudo 사용자 id -1 우회 (CVE-2019-14287)
+id: aegis-lnx-sudo-cve-2019-14287
+author: Algieba Vigil
+date: 2026-12-12
+status: experimental
+description: sudo -u#-1 로 Runas 제한을 우회해 root로 실행하려는 시도입니다.
+references:
+  - https://nvd.nist.gov/vuln/detail/CVE-2019-14287
+tags:
+  - attack.privilege_escalation
+  - attack.t1068
+  - cve.2019-14287
+logsource:
+  product: linux
+  service: auth
+detection:
+  keywords:
+    - ' : USER=#-1 '
+    - ' : USER=#4294967295 '
+    - ' -u#-1'
+    - ' -u#4294967295'
+  condition: keywords
+falsepositives:
+  - 알려진 것 없음
+level: high

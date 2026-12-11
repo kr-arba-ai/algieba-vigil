@@ -1,0 +1,20 @@
+title: 원격 데스크톱 로그온 성공
+id: aegis-win-rdp-logon
+author: Algieba Vigil
+date: 2026-12-12
+status: experimental
+description: RDP(로그온 유형 10)로 로그인에 성공했습니다. 누가 어디서 들어왔는지 확인할 기록입니다.
+tags:
+  - attack.lateral_movement
+  - attack.t1021.001
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    EventID: 4624
+    LogonType: '10'
+  condition: selection
+falsepositives:
+  - 정상적인 원격 관리
+level: low

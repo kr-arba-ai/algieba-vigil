@@ -1,0 +1,21 @@
+title: 예약 작업 생성
+id: aegis-win-schtasks-create
+author: Algieba Vigil
+date: 2026-12-12
+status: experimental
+description: schtasks /create로 예약 작업을 만들었습니다. 재부팅 뒤에도 살아남는 지속성 수단입니다.
+tags:
+  - attack.persistence
+  - attack.execution
+  - attack.t1053.005
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: \schtasks.exe
+    CommandLine|contains: /create
+  condition: selection
+falsepositives:
+  - 소프트웨어 설치·업데이트
+level: medium

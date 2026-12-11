@@ -7,6 +7,7 @@ pub mod agents;
 pub mod auth;
 pub mod logs;
 pub mod meta;
+pub mod rules;
 
 use std::time::Duration;
 
@@ -16,6 +17,7 @@ use tracing::info;
 pub use agents::AgentRecord;
 pub use auth::{AuditEntry, AuditRow, NewSession, NewUser, Role, User, UserUpdate};
 pub use logs::{LogFilter, LogStats, SourceStats};
+pub use rules::RuleStat;
 
 #[derive(Debug, thiserror::Error)]
 pub enum StoreError {

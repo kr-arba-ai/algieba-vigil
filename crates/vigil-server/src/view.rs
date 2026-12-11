@@ -106,7 +106,7 @@ pub struct AlertRow {
     event_id: EventId,
 }
 
-fn rows(v: Vec<(Alert, EventId)>) -> Vec<AlertRow> {
+pub fn rows(v: Vec<(Alert, EventId)>) -> Vec<AlertRow> {
     v.into_iter().map(|(alert, event_id)| AlertRow { alert, event_id }).collect()
 }
 

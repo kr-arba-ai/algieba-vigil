@@ -3,8 +3,12 @@ name = "vigil-detect"
 version.workspace = true
 edition.workspace = true
 
-description = "Detection: threshold/sequence rules and alert-to-event grouping"
+description = "Detection: Sigma rules (Aegis), threshold/sequence rules and alert-to-event grouping"
 
 [dependencies]
 vigil-common = { path = "../vigil-common" }
 jiff.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+rsigma-eval = "0.30.0"
+rsigma-parser = "0.30.0"

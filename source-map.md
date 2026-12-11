@@ -1,6 +1,6 @@
 # source-map — Algieba Vigil
 
-최종 확인: 2026-12-12 · 측정 기준: git 추적 파일 139개, 약 12082줄 (Cargo.lock, web/package-lock.json 제외)
+최종 확인: 2026-12-12 · 측정 기준: git 추적 파일 180개, 약 15579줄 (Cargo.lock, web/package-lock.json 제외)
 읽지 않는 경로: `target/`, `Cargo.lock`, `web/node_modules/`, `web/dist/`, `web/package-lock.json`
 
 ## 디렉터리
@@ -13,7 +13,8 @@
 | `crates/vigil-common/` | 공용 타입·모듈 트레이트 |
 | `crates/vigil-agent/` | 호스트 에이전트 (Linux 파일 tail, Windows 이벤트 로그 → gzip NDJSON 전송) |
 | `crates/vigil-server/` | 수집 서버 (axum): 수집 → 파싱 → ClickHouse 저장 → 탐지 → 이벤트 → PostgreSQL 저장 |
-| `crates/vigil-detect/` | 탐지 룰(임계치·순서)과 알림→이벤트 묶기 |
+| `crates/vigil-detect/` | 탐지: Aegis Sigma 룰(rsigma), 내장 임계치 룰, 룰 목록·켜기 스위치, 알림→이벤트 묶기 |
+| `rules/sigma/` | Aegis Sigma 룰 파일(`linux/`, `windows/`, 룰 하나당 파일 하나). 쓰는 필드는 `rules/README.md` |
 | `crates/vigil-store/` | 저장소: 로그는 ClickHouse, 알림·이벤트는 PostgreSQL |
 | `crates/vigil-ai/` | AI 분석: Prompt 가명 처리, 이벤트 문맥, Claude Messages API 클라이언트 |
 | `web/` | 웹 UI (React + Vite + TS, TanStack Router/Query/Table, Tailwind 4, ECharts). `npm run build` → `web/dist`를 서버가 서빙. `node_modules/`, `dist/`는 읽지 않음 |
@@ -45,6 +46,7 @@
 | `module.rs` | 모듈 트레이트 (`Source` 등) |
 | `bus.rs` | 모듈 간 메시지 버스 |
 | `config.rs` / `error.rs` | 설정, 공용 오류 |
+| `winxml.rs` | Windows 이벤트 XML 스캐너: `between/element/attr/event_data/unescape` (서버 파서·Sigma 필드가 공유) |
 
 ### vigil-agent/src
 | 파일 | 용도 · 핵심 심볼 |
@@ -63,14 +65,15 @@
 ### vigil-server/src
 | 파일 | 용도 · 핵심 심볼 |
 |---|---|
-| `main.rs` | 진입점, `VIGIL_LISTEN`·`VIGIL_PG_URL`·`VIGIL_CH_*`·`VIGIL_ADMIN_*` 환경 변수, `router()`(로그인 필요 / 공개 경로 분리) |
+| `main.rs` | 진입점, `VIGIL_LISTEN`·`VIGIL_PG_URL`·`VIGIL_CH_*`·`VIGIL_ADMIN_*`·`VIGIL_RULES_DIR` 환경 변수, `router()`(로그인 필요 / 공개 경로 분리) |
 | `auth.rs` | 로그인·로그아웃·세션 쿠키(`vigil_session`, 토큰 SHA-256만 저장), `require_auth` 미들웨어 → `CurrentUser`, `need(Role)`, `Lockout`(5회/15분 → 5분 차단), 계정 API, `bootstrap()`(첫 관리자), 세션 정리 |
+| `rules.rs` | Aegis API: `list`(룰 + 켜짐 + 숫자), `detail`(YAML·최근 알림), `patch`(켜기·끄기, 관리자), `reload`(관리자), `test`(저장 로그 id 또는 원본 줄 × 룰 하나/초안/전체 → 조건별 추적). 실제 로그 줄 테스트 |
 | `ingest.rs` | `ingest()`: gzip NDJSON → `RawLog` 검증, 4xx/2xx 규칙 |
 | `parse/mod.rs` | `normalize()`: `RawLog` → `LogRecord`, BOM 제거, 못 읽은 줄도 보관 |
 | `parse/linux_auth.rs` | auth.log: syslog 머리(RFC3339/고전), sshd 실패·성공, sudo |
 | `parse/suricata.rs` | Suricata eve.json: 공통 5-튜플·flow_id, alert(서명·심각도·MITRE), dns, http, tls, ssh, flow |
 | `parse/windows.rs` | Windows 이벤트 XML: 4624/4625 로그온, 4688 프로세스, 4720/4732/4740 계정, 1102 로그 삭제 |
-| `state.rs` | `AppState`: `Store` + 탐지 파이프라인(`Detector`, `EventGrouper`), `ingest()`(로그 저장 실패 시 503, 생성·알림 추가 이력), `apply_to_event()`, 시작 시 열린 이벤트 복원 |
+| `state.rs` | `AppState`: `Store` + `rules` + 탐지 파이프라인(`Detector` 4개: 무차별 대입 2, Suricata, Sigma → 꺼진 룰 알림은 버림, `EventGrouper`), `ingest()`(로그 저장 실패 시 503, 생성·알림 추가 이력), `apply_to_event()`, 시작 시 열린 이벤트 복원 |
 | `agents.rs` | `heartbeat()` 저장, `agents()`: 하트비트 기준 상태 `online/offline/no_heartbeat` + 마지막 로그 시각 |
 | `ai.rs` | `POST /api/v1/events/{id}/ai-analysis`: 문맥 → 가명 → Claude → 복원 → 이력(`AiAnalysis`), 보낸 내용·대응표 반환. 키 없으면 503 |
 | `triage.rs` | 이벤트 처리: `patch_event`(상태·담당자·판정, 종료엔 판정 필수, 담당자는 활성 계정), `add_note`, 작업자 = 로그인 계정, 분석가 이상 |
@@ -92,7 +95,12 @@
 | `bruteforce.rs` | `BruteForce`(`Detector`) + `Profile`(`SSH`, `WINDOWS_LOGON`): 같은 IP 실패 5연결/5분 → high 알림, 창 안에서는 기존 알림 갱신, 이어진 성공 → critical. 루프백은 그룹 키에 호스트명 |
 | `suricata.rs` | `SuricataAlerts`(`Detector`): eve alert → 알림(Single), 같은 서명+출발지는 5분 안에서 한 알림으로 갱신, severity 1/2/3 → high/medium/low |
 | `group.rs` | `EventGrouper`: 같은 `group_key` + 30분 창 → 한 이벤트(`EVT-0001`), 위험도 = 룰 심각도 + 공격 단계, `restore()`/`prune()`/`update()`/`placed()`, 종료된 이벤트엔 새 알림 안 붙음 |
-| `lib.rs` | 모듈 선언, `secs_between()` |
+| `catalog.rs` | 전체 룰 목록 `RuleInfo`(내장 3개 + Sigma), `catalog_id()`(Suricata `suricata-*` → `vigil-suricata`), `RuleSwitch`(꺼진 룰), `Rules`(룰 세트 + 스위치, `reload()`) |
+| `sigma/fields.rs` | `fields()`: 로그 → 룰이 보는 JSON (ECS 경로 + 라벨 + Windows `EventID`·EventData·`Image`), `EventSource`(logsource product/service/category) |
+| `sigma/rules.rs` | `RuleSet::load_dir()`(파일별 오류 수집, id 중복 거름), `parse_rules()`(초안), `SigmaRule::matches()`, `explain()`(조건별 추적) |
+| `sigma/detector.rs` | `SigmaDetector`: 켜진 룰만 실행, 같은 룰+출발지(또는 호스트) 5분은 한 알림으로 갱신 |
+| `lib.rs` | 모듈 선언, `secs_between()`, 테스트용 `test_log()` |
+| `tests/repo_rules.rs` | `rules/sigma` 파일이 오류 없이 읽히는지 |
 
 ### vigil-store
 | 파일 | 용도 · 핵심 심볼 |
@@ -100,6 +108,7 @@
 | `src/lib.rs` | `Store::connect()`(마이그레이션·DDL 적용), `StoreConfig`, `StoreError` |
 | `src/logs.rs` | ClickHouse `logs`: `insert_logs()`, `logs(LogFilter)`(정확 일치 + 원본 부분 문자열 + 시간 범위), `logs_by_ids()`, `log_stats()` |
 | `src/auth.rs` | PostgreSQL `users`·`sessions`·`auth_audit`: `Role`, `User`, `create_user/update_user/user_for_login`, `session_user/touch/delete`, `audit/audit_log` |
+| `src/rules.rs` | PostgreSQL `rule_settings`: `disabled_rules()`, `set_rule_enabled()`, `rule_stats()`(7일 알림·30일 종료/오탐), `rule_alerts()` |
 | `src/agents.rs` | PostgreSQL `agents`: `record_heartbeat()`(업서트), `agents()` → `AgentRecord` |
 | `src/meta.rs` | PostgreSQL: `save_event/save_alert`(업서트), `update_event()`, `add_activity/activities`, `alerts/events/event`, `recent_open_events()`, `alerts_per_hour()`, `meta_counts()` |
 | `schema/clickhouse.sql` | `logs` 테이블 (MergeTree, 일 파티션, TTL) |
@@ -107,6 +116,7 @@
 | `migrations/0002_event_activities.sql` | `event_activities` 이력 테이블 |
 | `migrations/0003_agents.sql` | `agents` 에이전트 목록·마지막 하트비트 |
 | `migrations/0004_auth.sql` | `users`(argon2id), `sessions`(토큰 해시), `auth_audit` |
+| `migrations/0005_rule_settings.sql` | `rule_settings`(바뀐 룰만 저장, 없으면 켜짐), `alerts(rule_id)` 인덱스 |
 
 ### web/src
 | 파일 | 용도 · 핵심 심볼 |
@@ -124,13 +134,16 @@
 | `components/Sidebar.tsx` | 메뉴 그룹, 테마 토글, 에이전트·수집 상태 카드 |
 | `components/Layout.tsx` | `Layout`, `PageHeader`, `Page` |
 | `components/Entity.tsx` | 엔터티 피벗 메뉴(로그 검색·관련 이벤트·복사), `EntityList` |
-| `components/LogTable.tsx` | 로그 표 + 행 펼침(파싱 필드·원본) |
+| `components/LogTable.tsx` | 로그 표 + 행 펼침(파싱 필드·원본, "이 로그로 룰 테스트") |
 | `components/Chips.tsx` · `States.tsx` · `Tabs.tsx` · `Echart.tsx` · `RefreshIndicator.tsx` · `Logo.tsx` | 공용 표시 요소 |
 | `pages/Overview.tsx` (+`overview/AlertTrend.tsx`) | 보안 개요: 처리할 일, 수집 상태(에이전트 = 하트비트, 수집원 = 마지막 로그), 시간별 알림 차트(지연 로드) |
 | `pages/Events.tsx` | 이벤트 목록·필터(상태·위험도·엔터티·담당자), `FilterChip` |
 | `pages/EventDetail.tsx` + `pages/event/*` | 상세 4탭: 개요(`TriageCard`, `NotesCard`, `AiPanel`), 알림, 로그, 이력 |
 | `pages/LogSearch.tsx` | 로그 검색(문자열·기간·호스트·소스·동작·IP·사용자) |
 | `pages/Login.tsx` | 로그인 화면 |
+| `pages/Aegis.tsx` | Aegis 룰 목록(`/aegis`): 수준·출처·켜짐 필터, 7일 알림, 오탐률, 켜기 스위치, 룰 다시 읽기 |
+| `pages/aegis/RuleDetail.tsx` · `RuleTest.tsx` | 룰 상세(`/aegis/rules/$ruleId`: 정보·YAML·최근 알림), 룰 테스트(`/aegis/test?log=&rule=`: 원본 줄/저장 로그 × 전체/하나/초안) |
+| `pages/aegis/Trace.tsx` · `Switch.tsx` · `labels.ts` · `samples.ts` | 조건 추적 트리, 켜기 스위치(관리자), 한국어 라벨·오탐률, 예시 로그 |
 | `pages/Settings.tsx` | 모듈 설정: 모듈 사용 여부 |
 | `pages/AccountSettings.tsx` + `pages/settings/*` | 계정 설정(`/account`): 내 계정·비밀번호 변경(`MyAccountCard`), 계정 관리(`AccountsCard`)·인증 기록(`AuditCard`)은 관리자만 |
 | `pages/Placeholder.tsx` · `NotFound.tsx` | 준비 중 화면들, 없는 주소 |
@@ -150,6 +163,9 @@
 | (공개) `POST /api/v1/ingest` | `ingest::ingest` |
 | (공개) `POST /api/v1/heartbeat` | `agents::heartbeat` (204) |
 | `GET /api/v1/agents` | `agents::agents` (하트비트 기준 상태) |
+| `GET /api/v1/rules` · `GET /api/v1/rules/{id}` | `rules::list/detail` |
+| `PATCH /api/v1/rules/{id}` (`enabled`) · `POST /api/v1/rules/reload` (관리자) | `rules::patch/reload` |
+| `POST /api/v1/rules/test` (`log_id` 또는 `source`+`line`, `rule_id`/`yaml`) | `rules::test` |
 | `GET /api/v1/stats` | `view::stats` |
 | `GET /api/v1/logs?limit=N&q=&action=&source_ip=&host=&dataset=&user=&since=&until=` | `view::logs` (정규화 로그, 최신순, 최대 1000) |
 | `GET /api/v1/alerts/hourly?hours=24` | `view::alerts_hourly` (빈 시간은 0) |
@@ -169,7 +185,9 @@
 | 수집 API 변경 | `vigil-server/src/ingest.rs`, `main.rs` |
 | 저장소 스키마·쿼리 | `vigil-store/schema/`, `migrations/`, `src/logs.rs`, `src/meta.rs` |
 | 개발 서버 실행 | `deploy/storage-tunnel.ps1` → `deploy/dev-server.ps1` |
-| 탐지 룰 | `vigil-detect/src/bruteforce.rs` (예시), `vigil-server/src/state.rs`의 `detectors` 등록 |
+| Sigma 룰 추가 | `rules/sigma/<os>/*.yml` (필드는 `rules/README.md`) → 화면 "룰 다시 읽기", 확인은 `/aegis/test` |
+| Sigma 필드·logsource 매핑 | `vigil-detect/src/sigma/fields.rs` |
+| 내장(임계치) 룰 | `vigil-detect/src/bruteforce.rs`, 목록은 `catalog.rs`의 `BUILTINS`, 등록은 `vigil-server/src/state.rs` |
 | 새 로그 형식 파싱 | `vigil-server/src/parse/mod.rs` → 소스별 파일 |
 | 이벤트 묶기·위험도 | `vigil-detect/src/group.rs` |
 | 이벤트 처리(상태·담당·메모) | `vigil-server/src/triage.rs` |

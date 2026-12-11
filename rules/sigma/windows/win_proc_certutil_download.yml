@@ -1,0 +1,23 @@
+title: certutil로 파일 내려받기
+id: aegis-win-certutil-download
+author: Algieba Vigil
+date: 2026-12-12
+status: experimental
+description: certutil의 urlcache 기능으로 파일을 내려받았습니다. 기본 내장 도구로 공격 도구를 들여오는 대표적인 방법입니다.
+tags:
+  - attack.command_and_control
+  - attack.t1105
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  image:
+    Image|endswith: \certutil.exe
+  download:
+    CommandLine|contains:
+      - urlcache
+      - verifyctl
+  condition: image and download
+falsepositives:
+  - 드묾
+level: high

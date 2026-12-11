@@ -8,6 +8,7 @@ import {
   getExpandedRowModel,
   useReactTable,
 } from "@tanstack/react-table";
+import { Link } from "@tanstack/react-router";
 import { Fragment, useMemo } from "react";
 import type { LogRecord } from "../api/types";
 import { datasetKo, dateTime } from "../lib/format";
@@ -195,7 +196,12 @@ function LogDetail({ log }: { log: LogRecord }) {
         </dl>
       </div>
       <div className="min-w-0">
-        <div className="mb-2 text-xs font-semibold text-muted">원본</div>
+        <div className="mb-2 flex items-center justify-between text-xs font-semibold text-muted">
+          원본
+          <Link to="/aegis/test" search={{ log: log.id }} className="font-medium text-accent hover:underline">
+            이 로그로 룰 테스트
+          </Link>
+        </div>
         <pre className="max-h-96 overflow-auto rounded-ctl border border-line bg-surface p-3 font-mono text-[12px] leading-relaxed whitespace-pre-wrap break-all text-fg-2">
           {log.event.original ? pretty(log.event.original) : "(원본 없음)"}
         </pre>

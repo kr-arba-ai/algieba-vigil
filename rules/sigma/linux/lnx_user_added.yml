@@ -1,0 +1,19 @@
+title: 새 Linux 계정 생성
+id: aegis-lnx-user-added
+author: Algieba Vigil
+date: 2026-12-12
+status: experimental
+description: useradd/adduser로 계정이 만들어졌습니다. 공격자가 지속 접근용 계정을 남길 때 씁니다.
+tags:
+  - attack.persistence
+  - attack.t1136.001
+logsource:
+  product: linux
+  service: auth
+detection:
+  keywords:
+    - 'new user: name='
+  condition: keywords
+falsepositives:
+  - 정상적인 계정 생성
+level: medium

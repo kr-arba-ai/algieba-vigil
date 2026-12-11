@@ -1,0 +1,21 @@
+title: Sudo 비밀번호 실패
+id: aegis-lnx-sudo-auth-failure
+author: Algieba Vigil
+date: 2026-12-12
+status: experimental
+description: sudo에서 비밀번호를 틀렸거나 sudo 권한이 없는 계정이 시도했습니다.
+tags:
+  - attack.privilege_escalation
+  - attack.t1548.003
+logsource:
+  product: linux
+  service: auth
+detection:
+  keywords:
+    - 'pam_unix(sudo:auth): authentication failure'
+    - 'incorrect password attempt'
+    - 'user NOT in sudoers'
+  condition: keywords
+falsepositives:
+  - 오타
+level: low

@@ -1,0 +1,31 @@
+title: 인코딩된 PowerShell 명령
+id: aegis-win-encoded-powershell
+author: Algieba Vigil
+date: 2026-12-12
+status: experimental
+description: PowerShell을 -EncodedCommand로 실행했습니다. 명령 내용을 숨기려고 자주 씁니다.
+tags:
+  - attack.execution
+  - attack.t1059.001
+  - attack.defense_evasion
+  - attack.t1027
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  image:
+    Image|endswith:
+      - \powershell.exe
+      - \pwsh.exe
+  encoded:
+    CommandLine|contains:
+      - ' -e '
+      - ' -en '
+      - ' -enc '
+      - ' -enco'
+      - ' -EncodedCommand'
+      - ' -ec '
+  condition: image and encoded
+falsepositives:
+  - 일부 관리 도구·설치 프로그램
+level: high

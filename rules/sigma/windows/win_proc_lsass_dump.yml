@@ -1,0 +1,25 @@
+title: LSASS 메모리 덤프 시도
+id: aegis-win-lsass-dump
+author: Algieba Vigil
+date: 2026-12-12
+status: experimental
+description: comsvcs.dll MiniDump나 procdump로 lsass 메모리를 덤프합니다. 계정 비밀번호·해시를 빼내는 단계입니다.
+tags:
+  - attack.credential_access
+  - attack.t1003.001
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  comsvcs:
+    CommandLine|contains|all:
+      - comsvcs
+      - MiniDump
+  procdump:
+    CommandLine|contains|all:
+      - procdump
+      - lsass
+  condition: comsvcs or procdump
+falsepositives:
+  - 장애 분석용 덤프
+level: critical

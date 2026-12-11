@@ -2,10 +2,13 @@
 // screens and entity links can rely on their types.
 
 import { createRootRoute, createRoute, createRouter, Outlet } from "@tanstack/react-router";
-import type { EventStatus } from "./api/types";
+import type { EventStatus, RuleLevel } from "./api/types";
 import { Layout } from "./components/Layout";
 import { type Severity, severities, statuses } from "./lib/format";
 import { AccountSettingsPage } from "./pages/AccountSettings";
+import { AegisPage } from "./pages/Aegis";
+import { RuleDetailPage } from "./pages/aegis/RuleDetail";
+import { RuleTestPage } from "./pages/aegis/RuleTest";
 import { EventDetailPage, type EventTab, eventTabs } from "./pages/EventDetail";
 import { EventsPage } from "./pages/Events";
 import { LoginPage } from "./pages/Login";
@@ -97,13 +100,45 @@ const logsRoute = createRoute({
 const settingsRoute = createRoute({ getParentRoute: () => appRoute, path: "/settings", component: SettingsPage });
 const accountRoute = createRoute({ getParentRoute: () => appRoute, path: "/account", component: AccountSettingsPage });
 
+export interface AegisSearch {
+  q?: string;
+  level?: RuleLevel;
+  origin?: "sigma" | "builtin";
+  state?: "on" | "off";
+}
+const aegisRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/aegis",
+  component: AegisPage,
+  validateSearch: (s: Record<string, unknown>): AegisSearch => ({
+    q: str(s.q),
+    level: oneOf(s.level, ["critical", "high", "medium", "low", "informational"] as const),
+    origin: oneOf(s.origin, ["sigma", "builtin"] as const),
+    state: oneOf(s.state, ["on", "off"] as const),
+  }),
+});
+const ruleDetailRoute = createRoute({ getParentRoute: () => appRoute, path: "/aegis/rules/$ruleId", component: RuleDetailPage });
+
+export interface RuleTestSearch {
+  /** Stored log id, e.g. from 로그 검색. */
+  log?: string;
+  /** Preselected rule id. */
+  rule?: string;
+}
+const ruleTestRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/aegis/test",
+  component: RuleTestPage,
+  validateSearch: (s: Record<string, unknown>): RuleTestSearch => ({ log: str(s.log), rule: str(s.rule) }),
+});
+
 const placeholderRoutes = placeholders.map((p) =>
   createRoute({ getParentRoute: () => appRoute, path: p.path, component: () => <PlaceholderPage info={p} /> }),
 );
 
 const routeTree = rootRoute.addChildren([
   loginRoute,
-  appRoute.addChildren([overviewRoute, eventsRoute, eventDetailRoute, logsRoute, settingsRoute, accountRoute, ...placeholderRoutes]),
+  appRoute.addChildren([overviewRoute, eventsRoute, eventDetailRoute, logsRoute, settingsRoute, accountRoute, aegisRoute, ruleDetailRoute, ruleTestRoute, ...placeholderRoutes]),
 ]);
 
 export const router = createRouter({

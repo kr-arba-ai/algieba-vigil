@@ -1,0 +1,20 @@
+title: root 계정 SSH 로그인 성공
+id: aegis-lnx-root-ssh-login
+author: Algieba Vigil
+date: 2026-12-12
+status: experimental
+description: root로 SSH 로그인에 성공했습니다. 대부분의 운영 정책은 root 원격 로그인을 막고 개인 계정 + sudo를 씁니다.
+tags:
+  - attack.initial_access
+  - attack.t1078.003
+logsource:
+  product: linux
+  service: auth
+detection:
+  login:
+    event.action: logon-success
+    user.name: root
+  condition: login
+falsepositives:
+  - root 로그인을 허용한 실습 서버
+level: high

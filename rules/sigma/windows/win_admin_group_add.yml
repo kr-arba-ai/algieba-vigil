@@ -1,0 +1,28 @@
+title: Administrators·원격 데스크톱 그룹에 구성원 추가
+id: aegis-win-admin-group-add
+author: Algieba Vigil
+date: 2026-12-12
+status: experimental
+description: 로컬 Administrators(S-1-5-32-544) 또는 Remote Desktop Users(S-1-5-32-555) 그룹에 구성원이 추가됐습니다(4732).
+tags:
+  - attack.persistence
+  - attack.privilege_escalation
+  - attack.t1098
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    EventID: 4732
+  sid:
+    TargetSid:
+      - S-1-5-32-544
+      - S-1-5-32-555
+  name:
+    TargetUserName:
+      - Administrators
+      - Remote Desktop Users
+  condition: selection and (sid or name)
+falsepositives:
+  - 새 관리자 등록
+level: high

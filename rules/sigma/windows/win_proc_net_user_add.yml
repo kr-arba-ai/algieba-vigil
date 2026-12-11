@@ -1,0 +1,28 @@
+title: net 명령으로 계정 추가·관리자 등록
+id: aegis-win-net-user-add
+author: Algieba Vigil
+date: 2026-12-12
+status: experimental
+description: net user /add 또는 net localgroup administrators /add를 실행했습니다.
+tags:
+  - attack.persistence
+  - attack.t1136.001
+  - attack.t1098
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  image:
+    Image|endswith:
+      - \net.exe
+      - \net1.exe
+  add:
+    CommandLine|contains: /add
+  what:
+    CommandLine|contains:
+      - ' user '
+      - ' localgroup '
+  condition: image and add and what
+falsepositives:
+  - 관리자의 계정 작업
+level: high

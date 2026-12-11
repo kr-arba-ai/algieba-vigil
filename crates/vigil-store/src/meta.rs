@@ -217,7 +217,7 @@ impl Store {
     }
 }
 
-fn alert_row(r: PgRow) -> Result<(Alert, EventId)> {
+pub(crate) fn alert_row(r: PgRow) -> Result<(Alert, EventId)> {
     Ok((r.try_get::<Json<Alert>, _>("doc")?.0, EventId(r.try_get::<i64, _>("event_id")? as u64)))
 }
 

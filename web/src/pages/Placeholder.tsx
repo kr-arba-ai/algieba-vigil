@@ -47,13 +47,6 @@ export const placeholders: PlaceholderInfo[] = [
     question: "어떤 대상을 언제 AI가 집중 감시하는가?",
     points: ["호스트·계정·시간대별 감시 작업 예약", "작업마다 사용 토큰과 결과", "발견 시 알림으로 올리기"],
   },
-  {
-    path: "/aegis",
-    title: "Aegis 룰·플레이북",
-    optional: true,
-    question: "어떤 룰이 켜져 있고, 맞으면 무엇을 하는가?",
-    points: ["Sigma 룰 목록·버전·오탐률", "룰별 플레이북 연결", "변경 이력과 되돌리기"],
-  },
 ];
 
 export function PlaceholderPage({ info }: { info: PlaceholderInfo }) {

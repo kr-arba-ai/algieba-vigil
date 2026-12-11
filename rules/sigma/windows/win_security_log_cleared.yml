@@ -1,0 +1,19 @@
+title: 보안 감사 로그 삭제
+id: aegis-win-security-log-cleared
+author: Algieba Vigil
+date: 2026-12-12
+status: experimental
+description: Security 로그가 지워졌습니다(1102). 공격자가 흔적을 지울 때 씁니다.
+tags:
+  - attack.defense_evasion
+  - attack.t1070.001
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    EventID: 1102
+  condition: selection
+falsepositives:
+  - 계획된 로그 정리
+level: critical

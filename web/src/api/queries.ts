@@ -3,7 +3,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client";
 import { POLL_MS } from "./queryClient";
-import type { CreateUser, EventDetail, EventPatch, LogQuery, PatchUser } from "./types";
+import type { CreateUser, EventDetail, EventPatch, LogQuery, PatchUser, RuleTestRequest } from "./types";
 
 export const keys = {
   me: ["me"] as const,
@@ -16,6 +16,8 @@ export const keys = {
   eventLogs: (id: number) => ["event", id, "logs"] as const,
   alertsHourly: (hours: number) => ["alerts", "hourly", hours] as const,
   logs: (q: LogQuery) => ["logs", q] as const,
+  rules: ["rules"] as const,
+  rule: (id: string) => ["rules", id] as const,
 };
 
 export const useStats = () => useQuery({ queryKey: keys.stats, queryFn: api.stats, refetchInterval: POLL_MS });
@@ -119,3 +121,26 @@ export function usePatchUser() {
     },
   });
 }
+
+// ---------- Aegis rules ----------
+
+export const useRules = () => useQuery({ queryKey: keys.rules, queryFn: api.rules, refetchInterval: 30_000 });
+
+export const useRule = (id: string, enabled = true) =>
+  useQuery({ queryKey: keys.rule(id), queryFn: () => api.rule(id), refetchInterval: 30_000, enabled: enabled && id !== "" });
+
+/** Switch a rule; both the list and the detail refresh (prefix match on "rules"). */
+export function useSetRuleEnabled() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, enabled }: { id: string; enabled: boolean }) => api.setRuleEnabled(id, enabled),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: keys.rules }),
+  });
+}
+
+export function useReloadRules() {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: api.reloadRules, onSuccess: () => void qc.invalidateQueries({ queryKey: keys.rules }) });
+}
+
+export const useRuleTest = () => useMutation({ mutationFn: (r: RuleTestRequest) => api.testRule(r) });

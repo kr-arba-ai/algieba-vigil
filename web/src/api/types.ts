@@ -247,3 +247,128 @@ export interface PatchUser {
   active?: boolean;
   password?: string;
 }
+
+// ---------- Aegis rules ----------
+
+export type RuleOrigin = { type: "sigma"; file: string } | { type: "builtin"; prefix: string };
+
+export interface RuleNumbers {
+  alerts_recent: number;
+  recent_days: number;
+  last_alert: string | null;
+  /** Events this rule was part of that analysts closed (verdict window). */
+  closed_events: number;
+  false_positives: number;
+  verdict_days: number;
+}
+
+export interface RuleRow {
+  id: string;
+  title: string;
+  level: RuleLevel;
+  kind: RuleKind;
+  origin: RuleOrigin;
+  techniques: string[];
+  tactics: string[];
+  description?: string;
+  logsource: string;
+  falsepositives?: string[];
+  author?: string;
+  status?: string;
+  references?: string[];
+  enabled: boolean;
+  stats: RuleNumbers;
+}
+
+export interface RuleLoadError {
+  file: string;
+  message: string;
+}
+
+export interface RuleList {
+  rules: RuleRow[];
+  errors: RuleLoadError[];
+  dir: string;
+}
+
+export interface RuleDetail extends RuleRow {
+  yaml: string | null;
+  alerts: AlertRow[];
+}
+
+export type LogSourceKind = "linux_auth_log" | "windows_event_log" | "suricata_eve";
+
+export interface RuleTestRequest {
+  rule_id?: string;
+  yaml?: string;
+  log_id?: string;
+  source?: LogSourceKind;
+  line?: string;
+  hostname?: string;
+}
+
+export type MatchReason =
+  | "matched"
+  | "field_absent"
+  | "value_mismatch"
+  | "case_mismatch"
+  | "existence"
+  | "no_keyword_match"
+  | "budget_exhausted";
+
+export interface ItemTrace {
+  field?: string;
+  matcher: string;
+  pattern?: string;
+  actual?: unknown;
+  matched: boolean;
+  reason: MatchReason;
+}
+
+export type DetectionTrace =
+  | { type: "all_of"; matched: boolean; items: ItemTrace[] }
+  | { type: "any_of"; matched: boolean; branches: DetectionTrace[] }
+  | { type: "and"; matched: boolean; branches: DetectionTrace[] }
+  | { type: "keywords"; matched: boolean; item: ItemTrace }
+  | { type: "conditional"; matched: boolean; condition: ConditionTrace }
+  | { type: "array_match"; matched: boolean; field: string; quantifier: string; member_count: number; matched_count: number }
+  | { type: "other"; matched: boolean; kind: string };
+
+export type ConditionTrace =
+  | { type: "selection"; name: string; matched: boolean; detection: DetectionTrace }
+  | { type: "and"; matched: boolean; children: ConditionTrace[] }
+  | { type: "or"; matched: boolean; children: ConditionTrace[] }
+  | { type: "not"; matched: boolean; child: ConditionTrace }
+  | {
+      type: "quantified";
+      quantifier: string;
+      matched: boolean;
+      need: number;
+      got: number;
+      branches: { name: string; matched: boolean; detection: DetectionTrace }[];
+    };
+
+export interface RuleExplanation {
+  rule_title: string;
+  rule_id?: string;
+  matched: boolean;
+  conditions: ConditionTrace[];
+}
+
+export interface RuleTestResult {
+  id: string;
+  title: string;
+  level: RuleLevel;
+  enabled: boolean;
+  logsource_ok: boolean;
+  matched: boolean;
+  trace: RuleExplanation;
+}
+
+export interface RuleTestResponse {
+  log: LogRecord;
+  fields: Record<string, unknown>;
+  source: { product: string; services: string[]; categories: string[] };
+  tested: number;
+  results: RuleTestResult[];
+}

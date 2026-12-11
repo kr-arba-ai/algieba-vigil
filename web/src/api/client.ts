@@ -17,6 +17,11 @@ import type {
   HourCount,
   LogQuery,
   LogRecord,
+  RuleDetail,
+  RuleList,
+  RuleLoadError,
+  RuleTestRequest,
+  RuleTestResponse,
   Stats,
 } from "./types";
 
@@ -83,6 +88,13 @@ export const api = {
   users: () => request<User[]>("/users"),
   createUser: (u: CreateUser) => request<User>("/users", { method: "POST", body: JSON.stringify(u) }),
   patchUser: (id: number, p: PatchUser) => request<User>(`/users/${id}`, { method: "PATCH", body: JSON.stringify(p) }),
+
+  rules: () => request<RuleList>("/rules"),
+  rule: (id: string) => request<RuleDetail>(`/rules/${encodeURIComponent(id)}`),
+  setRuleEnabled: (id: string, enabled: boolean) =>
+    request<void>(`/rules/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ enabled }) }),
+  reloadRules: () => request<{ rules: number; errors: RuleLoadError[] }>("/rules/reload", { method: "POST", body: "{}" }),
+  testRule: (r: RuleTestRequest) => request<RuleTestResponse>("/rules/test", { method: "POST", body: JSON.stringify(r) }),
 };
 
 /** True for "not logged in" (session missing or expired). */

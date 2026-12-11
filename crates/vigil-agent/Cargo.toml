@@ -3,4 +3,18 @@ name = "vigil-agent"
 version.workspace = true
 edition.workspace = true
 
+description = "Host agent: collects logs, ships them to vigil-server, runs response commands"
+
 [dependencies]
+vigil-common = { path = "../vigil-common" }
+jiff.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+uuid.workspace = true
+anyhow = "1.0.105"
+flate2 = "1.1.11"
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls"] }
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "fs", "io-util", "time", "signal", "sync"] }
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }

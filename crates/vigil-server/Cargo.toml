@@ -3,4 +3,16 @@ name = "vigil-server"
 version.workspace = true
 edition.workspace = true
 
+description = "Central server: ingest API, REST API, pipeline wiring"
+
 [dependencies]
+vigil-common = { path = "../vigil-common" }
+jiff.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+anyhow = "1.0.105"
+axum = "0.8.9"
+flate2 = "1.1.11"
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "net", "signal", "sync"] }
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }

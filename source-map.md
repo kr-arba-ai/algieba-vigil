@@ -1,6 +1,6 @@
 # source-map — Algieba Vigil
 
-최종 확인: 2026-12-11 · 측정 기준: git 추적 파일 68개, 약 5466줄 (Cargo.lock 제외)
+최종 확인: 2026-12-11 · 측정 기준: git 추적 파일 71개, 약 5709줄 (Cargo.lock 제외)
 읽지 않는 경로: `target/`, `Cargo.lock`
 
 ## 디렉터리
@@ -22,6 +22,8 @@
 | `deploy/storage-tunnel.ps1` | 예비용 PC → 저장소 SSH 터널 (15432→5432, 18123→8123). 지금은 보안 그룹 `vigil-storage`로 직접 연결 |
 | `deploy/dev-server.ps1` | 저장소 루트 `.env`(git 제외)를 읽어 서버 실행 |
 | `deploy/windows/agent.toml.example` | Windows 호스트용 에이전트 설정 예시 (Security 채널, 이벤트 ID 목록) |
+| `deploy/windows/install-agent.ps1` | 관리자 PowerShell: 빌드(-Build) → Program Files 복사 → ProgramData 설정(최초만) → 서비스 `VigilAgent` 등록·시작, 업그레이드 겸용 |
+| `deploy/windows/uninstall-agent.ps1` | 서비스·바이너리 제거 (`-Purge`면 ProgramData까지) |
 | `deploy/linux/` | 호스트에서 실행되는 설치 파일: `install.sh`, `vigil-agent.service`(systemd), `agent.toml.example` |
 
 ## 파일별
@@ -43,7 +45,8 @@
 ### vigil-agent/src
 | 파일 | 용도 · 핵심 심볼 |
 |---|---|
-| `main.rs` | 진입점, `--config` (기본 /etc/vigil/agent.toml, Windows는 C:\ProgramData\Vigil\agent.toml), `make_source()` |
+| `main.rs` | 진입점, `Args`(`--config`, `--service`), `run(config, shutdown)`, `make_source()` |
+| `service.rs` | Windows 서비스 모드: SCM 등록·중지 처리, `agent.log` 파일 로그 (Windows 전용) |
 | `config.rs` | `AgentConfig`, `[server]`, `[batch]`, `[spool]`, `[[source]]`(`path` 또는 `channel`+`event_ids`) |
 | `tail.rs` | `FileTail`: 파일 추적, 회전 처리 (unix/비unix 분기) |
 | `winlog.rs` | `WinEventLog`: `EvtQuery`로 채널 폴링, `EventRecordID` 위치 저장, XML 렌더 (Windows 전용, 그 외는 오류) |
@@ -111,5 +114,6 @@
 | 이벤트 묶기·위험도 | `vigil-detect/src/group.rs` |
 | 이벤트 처리(상태·담당·메모) | `vigil-server/src/triage.rs` |
 | 확인 화면 | `vigil-server/src/page.html` |
-| 에이전트 배포 | `deploy/build-agent.ps1` → `deploy/install-agent.ps1 ubuntu@<host>` |
+| 에이전트 배포 (Linux) | `deploy/build-agent.ps1` → `deploy/install-agent.ps1 ubuntu@<host>` |
+| 에이전트 배포 (Windows) | `deploy/windows/install-agent.ps1 -Build` (관리자) |
 | 기술 결정 확인 | `docs/TECH_STACK.md` |

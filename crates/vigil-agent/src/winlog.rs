@@ -86,6 +86,11 @@ impl WinEventLog {
             None => {
                 let l = self.start_position().await?;
                 info!(channel = %self.channel, from_record = l, "reading event log");
+                // Save right away: records written while the agent is
+                // stopped must be read after the next start.
+                if let Err(e) = self.store.save(Offset { file_id: 0, pos: l }) {
+                    warn!(error = %e, "could not save event log position");
+                }
                 self.last = Some(l);
                 l
             }

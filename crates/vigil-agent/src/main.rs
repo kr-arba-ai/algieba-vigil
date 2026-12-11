@@ -1,11 +1,16 @@
 //! vigil-agent: follows log files (Linux) and event log channels (Windows)
 //! on this host and ships them to vigil-server.
 //!
-//! Usage: `vigil-agent [--config <path>]`. Default config path:
+//! Usage: `vigil-agent [--config <path>] [--service]`. Default config path:
 //! `/etc/vigil/agent.toml` on Linux, `C:\ProgramData\Vigil\agent.toml` on Windows.
+//! `--service` (Windows only) is what the installed Windows service runs:
+//! it talks to the Service Control Manager and logs to `agent.log` next to
+//! the config file.
 
 mod config;
 mod host;
+#[cfg(windows)]
+mod service;
 mod shipper;
 mod spool;
 mod state;
@@ -28,15 +33,27 @@ use crate::winlog::WinEventLog;
 use vigil_common::ids::AgentId;
 use vigil_common::raw::SourceKind;
 
-#[tokio::main]
-async fn main() -> Result<()> {
+fn main() -> Result<()> {
+    let args = Args::parse()?;
+    if args.service {
+        #[cfg(windows)]
+        return service::run(args.config);
+        #[cfg(not(windows))]
+        bail!("--service is only for the Windows service");
+    }
     tracing_subscriber::fmt()
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()),
         )
         .init();
+    tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()?
+        .block_on(run(args.config, shutdown_signal()))
+}
 
-    let config_path = config_path()?;
+/// Runs the agent until `shutdown` completes, then flushes and returns.
+pub async fn run(config_path: PathBuf, shutdown: impl std::future::Future<Output = ()>) -> Result<()> {
     let cfg = AgentConfig::load(&config_path)?;
     std::fs::create_dir_all(&cfg.state_dir)
         .with_context(|| format!("creating state dir {}", cfg.state_dir.display()))?;
@@ -81,7 +98,7 @@ async fn main() -> Result<()> {
     let shipper = Shipper::new(&cfg, agent_id)?;
     let shipping = tokio::spawn(shipper.run(rx));
 
-    shutdown_signal().await;
+    shutdown.await;
     info!("shutting down, flushing pending lines");
     let _ = stop_tx.send(true);
     for t in tails {
@@ -108,13 +125,26 @@ fn make_source(src: &SourceConfig, cfg: &AgentConfig, agent_id: AgentId, hostnam
     }
 }
 
-fn config_path() -> Result<PathBuf> {
-    let default = if cfg!(windows) { r"C:\ProgramData\Vigil\agent.toml" } else { "/etc/vigil/agent.toml" };
-    let mut args = std::env::args().skip(1);
-    match (args.next().as_deref(), args.next()) {
-        (None, _) => Ok(PathBuf::from(default)),
-        (Some("--config" | "-c"), Some(p)) => Ok(PathBuf::from(p)),
-        (Some(other), _) => bail!("unknown argument `{other}`. usage: vigil-agent [--config <path>]"),
+struct Args {
+    config: PathBuf,
+    service: bool,
+}
+
+impl Args {
+    fn parse() -> Result<Self> {
+        let default = if cfg!(windows) { r"C:\ProgramData\Vigil\agent.toml" } else { "/etc/vigil/agent.toml" };
+        let mut out = Self { config: PathBuf::from(default), service: false };
+        let mut args = std::env::args().skip(1);
+        while let Some(a) = args.next() {
+            match a.as_str() {
+                "--config" | "-c" => {
+                    out.config = PathBuf::from(args.next().context("--config needs a path")?);
+                }
+                "--service" => out.service = true,
+                other => bail!("unknown argument `{other}`. usage: vigil-agent [--config <path>] [--service]"),
+            }
+        }
+        Ok(out)
     }
 }
 

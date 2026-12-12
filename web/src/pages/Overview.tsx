@@ -17,6 +17,9 @@ import { SoarCard } from "./overview/SoarCard";
 
 const AlertTrend = lazy(() => import("./overview/AlertTrend"));
 
+/** Open events shown in 처리할 일 (highest risk first). */
+const TODO_MAX = 8;
+
 /** A source with no new log for this long is labelled "로그 없음". */
 const SILENT_WARN_MS = 15 * 60_000;
 
@@ -109,12 +112,16 @@ function TodoList({ events, loading, now }: { events?: EventView[]; loading: boo
       (events ?? [])
         .filter((e) => e.status !== "closed")
         .sort((a, b) => b.risk_score - a.risk_score || b.last_seen.localeCompare(a.last_seen))
-        .slice(0, 8),
+        .slice(0, TODO_MAX),
     [events],
   );
   return (
     <Card
-      title="처리할 일"
+      title={
+        <>
+          처리할 일 <span className="ml-1.5 text-xs font-normal text-muted">위험도 순 상위 {TODO_MAX}건</span>
+        </>
+      }
       bodyClass=""
       actions={
         <Link to="/events" search={{ status: "open" }} className="text-xs font-medium text-accent hover:underline">

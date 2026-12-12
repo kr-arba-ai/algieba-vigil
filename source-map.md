@@ -1,6 +1,6 @@
 # source-map — Algieba Vigil
 
-최종 확인: 2026-12-12 · 측정 기준: git 추적 파일 196개, 약 18060줄 (Cargo.lock, web/package-lock.json 제외)
+최종 확인: 2026-12-12 · 측정 기준: git 추적 파일 210개, 약 20561줄 (Cargo.lock, web/package-lock.json 제외)
 읽지 않는 경로: `target/`, `Cargo.lock`, `web/node_modules/`, `web/dist/`, `web/package-lock.json`
 
 ## 디렉터리
@@ -20,7 +20,7 @@
 | `web/` | 웹 UI (React + Vite + TS, TanStack Router/Query/Table, Tailwind 4, ECharts). `npm run build` → `web/dist`를 서버가 서빙. `node_modules/`, `dist/`는 읽지 않음 |
 | `crates/vigil-soar/` | SOAR: 플레이북 파일, 알림 → 조치 제안, 보호 주소(`Guard`) |
 | `playbooks/` | SOAR 플레이북 YAML(파일 하나에 하나): `when.rules` → `action: block_ip` + `duration`, 항상 승인 필요 |
-| `crates/vigil-vuln/` | 아직 골격(lib.rs 12줄)만 있음 |
+| `crates/vigil-vuln/` | 취약점: OSV 조회, CISA KEV·EPSS, CVSS 계산, 알림 ↔ 취약점 연결 규칙 |
 | `deploy/build-agent.ps1` | 이 PC에서 Linux 에이전트 크로스 빌드(zigbuild, glibc 2.31) → `dist/vigil-agent-linux-x86_64.tar.gz` |
 | `deploy/install-agent.ps1` | 패키지를 `user@host`로 scp 후 설치·재시작 (설정 파일 유지) |
 | `deploy/storage/` | 저장소 호스트용 `docker-compose.yml`(PostgreSQL 17, ClickHouse 25.8), `.env.example` |
@@ -44,6 +44,7 @@
 | `entity.rs` | 호스트·사용자·IP 엔티티 |
 | `ids.rs` | UUID v7 기반 id 타입 (`AgentId`, `LogId` …) |
 | `command.rs` | 서버→에이전트 대응 명령 `ResponseCommand`/`ResponseAction`(`kind/target/describe`), 결과 `CommandOutcome`, 서버 쪽 상태 `ActionStatus`, 폴링 `AgentPoll`/`PollReply`, `COMMAND_TTL_SECS`(10분), `POLL_SECS`(10초) |
+| `inventory.rs` | 에이전트 → 서버 패키지 목록 `Inventory`(OS·주소·소스 패키지 `Package`), `INTERVAL_SECS`(6시간) |
 | `heartbeat.rs` | `Heartbeat`(에이전트 생존 신호, `response` = 대응 기능 켜짐), `INTERVAL_SECS`(60), `STALE_SECS`(180) |
 | `module.rs` | 모듈 트레이트 (`Source` 등) |
 | `bus.rs` | 모듈 간 메시지 버스 |
@@ -55,8 +56,9 @@
 |---|---|
 | `main.rs` | 진입점, `Args`(`--config`, `--service`), `run(config, shutdown)`, `make_source()` |
 | `service.rs` | Windows 서비스 모드: SCM 등록·중지 처리, `agent.log` 파일 로그 (Windows 전용) |
-| `config.rs` | `AgentConfig`, `[server]`, `[batch]`, `[spool]`, `[response]`(`enabled`·`never_block`·`max_block_secs`), `[[source]]`(`path` 또는 `channel`+`event_ids`) |
+| `config.rs` | `AgentConfig`, `[server]`, `[batch]`, `[spool]`, `[response]`(`enabled`·`never_block`·`max_block_secs`), `[inventory]`(`enabled`, 기본 켜짐), `[[source]]`(`path` 또는 `channel`+`event_ids`) |
 | `respond.rs` | SOAR 명령: 10초마다 `POST /api/v1/agent/poll`(결과 보고 + 명령 받기), 로컬 정책 `allowed()`(만료·다른 에이전트·서버 주소·`never_block`·최대 시간·지원 동작) |
+| `inventory.rs` | 취약점용 패키지 목록: 30초 뒤 첫 전송, 6시간마다 `POST /api/v1/agent/inventory`, `dpkg-query`(설치된 소스 패키지)·`/etc/os-release`·`hostname -I`, dpkg 없으면 종료 |
 | `firewall.rs` | Linux nftables: 테이블 `inet vigil`, 집합 `block4/block6`(timeout → 커널이 자동 해제), `block()`/`unblock()`. 그 외 OS는 거부 |
 | `tail.rs` | `FileTail`: 파일 추적, 회전 처리 (unix/비unix 분기) |
 | `winlog.rs` | `WinEventLog`: `EvtQuery`로 채널 폴링, `EventRecordID` 위치 저장, XML 렌더 (Windows 전용, 그 외는 오류) |
@@ -72,13 +74,15 @@
 | `main.rs` | 진입점, `VIGIL_LISTEN`·`VIGIL_PG_URL`·`VIGIL_CH_*`·`VIGIL_ADMIN_*`·`VIGIL_RULES_DIR` 환경 변수, `router()`(로그인 필요 / 공개 경로 분리) |
 | `auth.rs` | 로그인·로그아웃·세션 쿠키(`vigil_session`, 토큰 SHA-256만 저장), `require_auth` 미들웨어 → `CurrentUser`, `need(Role)`, `Lockout`(5회/15분 → 5분 차단), 계정 API, `bootstrap()`(첫 관리자), 세션 정리 |
 | `soar.rs` | SOAR: `Soar`(플레이북 + `Guard`, `reload()`), `on_new_alerts()`(새 알림 → 제안, 중복 제외, 이력), API `list/approve/decline/release/playbooks/reload`, 에이전트 `poll`(결과 기록 → 만료 처리 → 명령 전달) |
+| `vuln/mod.rs` | 취약점: `Vulns`(OSV 조회 → `host_vulns` 교체 → KEV(하루 캐시)·EPSS 갱신, 하루마다 전체 재조회, `VIGIL_VULN_ONLINE`), `HostIndex`(호스트·주소 → CVE·KEV·패키지별 최고 CVSS), `risk_for()`(위험도 취약점 항목 점수·이유) |
+| `vuln/api.rs` | 취약점 API: 에이전트 `inventory`, `list`(호스트·취약점 + 관련 이벤트·처리 상황), `for_event`(이벤트의 관련 취약점), `rescan`. 연결 규칙 `links()`/`relate()`(`cve`·`service`) |
 | `rules.rs` | Aegis API: `list`(룰 + 켜짐 + 숫자), `detail`(YAML·최근 알림), `patch`(켜기·끄기, 관리자), `reload`(관리자), `test`(저장 로그 id 또는 원본 줄 × 룰 하나/초안/전체 → 조건별 추적). 실제 로그 줄 테스트 |
 | `ingest.rs` | `ingest()`: gzip NDJSON → `RawLog` 검증, 4xx/2xx 규칙 |
 | `parse/mod.rs` | `normalize()`: `RawLog` → `LogRecord`, BOM 제거, 못 읽은 줄도 보관 |
 | `parse/linux_auth.rs` | auth.log: syslog 머리(RFC3339/고전), sshd 실패·성공, sudo |
 | `parse/suricata.rs` | Suricata eve.json: 공통 5-튜플·flow_id, alert(서명·심각도·MITRE), dns, http, tls, ssh, flow |
 | `parse/windows.rs` | Windows 이벤트 XML: 4624/4625 로그온, 4688 프로세스, 4720/4732/4740 계정, 1102 로그 삭제 |
-| `state.rs` | `AppState`: `Store` + `rules` + 탐지 파이프라인(`Detector` 4개: 무차별 대입 2, Suricata, Sigma → 꺼진 룰 알림은 버림, `EventGrouper`) + `soar`, 새 알림은 저장 뒤 SOAR로, `ingest()`(로그 저장 실패 시 503, 생성·알림 추가 이력), `apply_to_event()`, 시작 시 열린 이벤트 복원 |
+| `state.rs` | `AppState`: `Store` + `rules` + 탐지 파이프라인(`Detector` 4개: 무차별 대입 2, Suricata, Sigma → 꺼진 룰 알림은 버림, `EventGrouper`) + `soar` + `vulns`(알림마다 취약점 위험도 점수, 오르면 이력 `Enriched`), 새 알림은 저장 뒤 SOAR로, `ingest()`(로그 저장 실패 시 503, 생성·알림 추가 이력), `apply_to_event()`, 시작 시 열린 이벤트 복원 |
 | `agents.rs` | `heartbeat()` 저장, `agents()`: 하트비트 기준 상태 `online/offline/no_heartbeat` + 마지막 로그 시각 |
 | `ai.rs` | `POST /api/v1/events/{id}/ai-analysis`: 문맥 → 가명 → Claude → 복원 → 이력(`AiAnalysis`), 보낸 내용·대응표 반환. 키 없으면 503 |
 | `triage.rs` | 이벤트 처리: `patch_event`(상태·담당자·판정, 종료엔 판정 필수, 담당자는 활성 계정), `add_note`, 작업자 = 로그인 계정, 분석가 이상 |
@@ -114,6 +118,16 @@
 | `guard.rs` | `Cidr`, `Guard::from_list()`(`VIGIL_SOAR_PROTECT`), `check()`, `never_blockable()`(루프백·멀티캐스트 등). 에이전트도 같이 씀 |
 | `propose.rs` | `propose()`: 알림 → `Decision::Propose`(출발지 IP 차단) 또는 `Skip`(출발지 없음·보호 주소) |
 
+### vigil-vuln/src
+| 파일 | 용도 · 핵심 심볼 |
+|---|---|
+| `lib.rs` | `http()`, `Error`, 내부 `json()` |
+| `osv.rs` | `query()`(querybatch, 1000개씩, USN 제외, 다음 페이지 3번까지), `advisory()`/`parse()` → `Advisory`(CVE·요약·배포판 우선순위·CVSS·패키지별 수정 버전) |
+| `intel.rs` | `kev()`/`parse_kev()`(CISA KEV), `epss()`/`parse_epss()`(FIRST EPSS, 80개씩) |
+| `cvss.rs` | `base_score()`: CVSS 3.x 벡터 → 기본 점수 |
+| `ecosystem.rs` | `osv_ecosystem()`(ubuntu 24.04 → `Ubuntu:24.04:LTS`, debian), `skipped()`(커널 패키지 제외) |
+| `link.rs` | `cves_in()`(알림 글의 CVE), `service_packages()`(SSH → openssh 등), `points`(CVE 일치 10·KEV 6·서비스 치명 4) |
+
 ### vigil-store
 | 파일 | 용도 · 핵심 심볼 |
 |---|---|
@@ -122,6 +136,7 @@
 | `src/auth.rs` | PostgreSQL `users`·`sessions`·`auth_audit`: `Role`, `User`, `create_user/update_user/user_for_login`, `session_user/touch/delete`, `audit/audit_log` |
 | `src/rules.rs` | PostgreSQL `rule_settings`: `disabled_rules()`, `set_rule_enabled()`, `rule_stats()`(7일 알림·30일 종료/오탐), `rule_alerts()` |
 | `src/actions.rs` | PostgreSQL `response_actions`(= 명령 대기열): `ActionRecord`(`in_force()`, `expires_at()`), `insert_action`, `action_open`(중복 확인), `actions`, `decide_action`, `expire_actions`, `take_commands`, `finish_action`(차단이면 `active_until`), `mark_released`. 상태 변경은 `WHERE status = …`로 한 번만 |
+| `src/vulns.rs` | PostgreSQL 취약점: `save_inventory`, `inventories/inventory`, `host_packages`, `scan_finished`, `fresh_advisories`·`save_advisory`·`advisory_fixes`, `replace_host_vulns`, `fresh_intel`·`save_intel`, `host_vulns()` → `HostVuln`(KEV·CVSS 순) |
 | `src/agents.rs` | PostgreSQL `agents`: `record_heartbeat()`(업서트), `agents()` → `AgentRecord` |
 | `src/meta.rs` | PostgreSQL: `save_event/save_alert`(업서트), `update_event()`, `add_activity/activities`, `alerts/events/event`, `recent_open_events()`, `alerts_per_hour()`, `meta_counts()` |
 | `schema/clickhouse.sql` | `logs` 테이블 (MergeTree, 일 파티션, TTL) |
@@ -130,6 +145,7 @@
 | `migrations/0003_agents.sql` | `agents` 에이전트 목록·마지막 하트비트 |
 | `migrations/0004_auth.sql` | `users`(argon2id), `sessions`(토큰 해시), `auth_audit` |
 | `migrations/0005_rule_settings.sql` | `rule_settings`(바뀐 룰만 저장, 없으면 켜짐), `alerts(rule_id)` 인덱스 |
+| `migrations/0007_vulns.sql` | `host_inventory`, `host_packages`, `advisories`(OSV 캐시), `host_vulns`, `cve_intel`(KEV·EPSS) |
 | `migrations/0006_response_actions.sql` | `response_actions`(제안 → 승인/거절 → 전달 → 결과, 차단 종료·해제 시각), `agents.response` |
 
 ### web/src
@@ -151,7 +167,7 @@
 | `components/LogTable.tsx` | 로그 표 + 행 펼침(파싱 필드·원본, "이 로그로 룰 테스트") |
 | `components/Chips.tsx` · `States.tsx` · `Tabs.tsx` · `Echart.tsx` · `RefreshIndicator.tsx` · `Logo.tsx` | 공용 표시 요소 |
 | `pages/Overview.tsx` (+`overview/AlertTrend.tsx`, `overview/SoarCard.tsx`) | 보안 개요: 처리할 일, 수집 상태(에이전트 = 하트비트, 수집원 = 마지막 로그), 대응 조치 카드(승인 대기·차단 중·실패), 시간별 알림 차트(지연 로드) |
-| `pages/Events.tsx` | 이벤트 목록·필터(상태·위험도·엔터티·담당자·대응 조치 있음), 제목 옆 SOAR 배지 `SoarBadges`, `FilterChip` |
+| `pages/Events.tsx` | 이벤트 목록·필터(상태·위험도·엔터티·담당자·대응 조치 있음), `FilterChip` |
 | `pages/EventDetail.tsx` + `pages/event/*` | 상세 4탭: 개요(`TriageCard`, `NotesCard`, `AiPanel`), 알림, 로그, 이력 |
 | `pages/LogSearch.tsx` | 로그 검색(문자열·기간·호스트·소스·동작·IP·사용자) |
 | `pages/Login.tsx` | 로그인 화면 |
@@ -161,6 +177,9 @@
 | `pages/Soar.tsx` | SOAR 승인·실행(`/soar`): 승인 대기, 차단 중, 기록 표, 플레이북 목록·보호 주소, 에이전트 대응 기능 켜짐 여부 |
 | `pages/soar/ActionItem.tsx` · `labels.ts` | 조치 하나(상태·대상·이유·승인/거절/지금 해제 버튼·진행 기록), 상태 한국어·색, 남은 시간 |
 | `pages/soar/summary.ts` | 조치 목록 → 요약(`summarize`: 승인 대기·차단 중·24시간 집계), 이벤트별 상태(`byEvent`), `inForceAt` |
+| `pages/Vulns.tsx` | 취약점(`/vulns?host=`): 숫자 카드, 호스트 표, 필터(심각도·이벤트 연결·KEV·해결 가능·검색), 취약점 표(관련 이벤트·상태·담당·차단 중) |
+| `pages/vulns/parts.tsx` | `CvssChip`, `KevBadge`, `CveLink`, `FixText`, `epssText`, `summaryText`, `whyKo/whyTone` |
+| `pages/event/VulnsCard.tsx` | 이벤트 상세 개요의 "관련 취약점" 카드(위험도 구성 아래, 인벤토리 없으면 숨김) |
 | `pages/event/ActionsCard.tsx` | 이벤트 상세 개요의 "대응 조치" 카드(없으면 숨김) |
 | `pages/Settings.tsx` | 모듈 설정: 모듈 사용 여부 |
 | `pages/AccountSettings.tsx` + `pages/settings/*` | 계정 설정(`/account`): 내 계정·비밀번호 변경(`MyAccountCard`), 계정 관리(`AccountsCard`)·인증 기록(`AuditCard`)은 관리자만 |
@@ -188,6 +207,9 @@
 | `POST /api/v1/actions/{id}/approve` · `/decline`(`note`) · `/release` (분석가 이상) | `soar::approve/decline/release` |
 | `GET /api/v1/playbooks` · `POST /api/v1/playbooks/reload` (관리자) | `soar::playbooks/reload` |
 | (공개) `POST /api/v1/agent/poll` | `soar::poll` (`AgentPoll` → `PollReply`) |
+| (공개) `POST /api/v1/agent/inventory` | `vuln::api::inventory` (`Inventory`, 202 → 백그라운드 조회) |
+| `GET /api/v1/vulns` · `POST /api/v1/vulns/rescan` (분석가 이상, 204) | `vuln::api::list/rescan` |
+| `GET /api/v1/events/{id}/vulns` | `vuln::api::for_event` |
 | `GET /api/v1/stats` | `view::stats` |
 | `GET /api/v1/logs?limit=N&q=&action=&source_ip=&host=&dataset=&user=&since=&until=` | `view::logs` (정규화 로그, 최신순, 최대 1000) |
 | `GET /api/v1/alerts/hourly?hours=24` | `view::alerts_hourly` (빈 시간은 0) |
@@ -215,6 +237,7 @@
 | 이벤트 처리(상태·담당·메모) | `vigil-server/src/triage.rs` |
 | SOAR 플레이북 추가 | `playbooks/*.yml` (형식은 `vigil-soar/src/playbook.rs` 머리말) → 화면 "플레이북 다시 읽기" |
 | 새 대응 동작(격리 등) | `vigil-common/src/command.rs` → `vigil-soar/src/playbook.rs`·`propose.rs` → `vigil-agent/src/respond.rs`·`firewall.rs` |
+| 취약점 조회·연결·점수 | `vigil-vuln/src/osv.rs`·`link.rs` → `vigil-server/src/vuln/mod.rs`(`risk_for`)·`api.rs`(`relate`) → `web/src/pages/Vulns.tsx` |
 | 에이전트 대응 켜기 | 호스트 `agent.toml` `[response] enabled = true` (예시 `deploy/linux/agent.toml.example`), 서버 보호 주소 `VIGIL_SOAR_PROTECT` |
 | 웹 화면 | `web/src/router.tsx` → `web/src/pages/*`; 개발은 `cd web; npm run dev` (5173 → 7514 프록시) |
 | 로그인·권한 | `vigil-server/src/auth.rs`, `vigil-store/src/auth.rs`, `web/src/components/AuthGate.tsx`, 화면은 `web/src/pages/AccountSettings.tsx` |

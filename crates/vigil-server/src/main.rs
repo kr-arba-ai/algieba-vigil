@@ -17,6 +17,8 @@
 //! - `VIGIL_PLAYBOOKS_DIR`: SOAR playbook files (default `playbooks`)
 //! - `VIGIL_SOAR_PROTECT`: addresses playbooks never block, comma separated
 //!   (`192.168.1.10, 10.10.0.0/24`); loopback and the like always are
+//! - `VIGIL_VULN_ONLINE=0`: no vulnerability lookups (OSV.dev, CISA KEV,
+//!   FIRST EPSS); only package names and versions are ever sent
 //! - `VIGIL_ADMIN_PASSWORD` (+ `VIGIL_ADMIN_USER`, default `arba`): creates
 //!   the first admin when there are no accounts yet
 //! - `VIGIL_COOKIE_SECURE=1`: mark the session cookie `Secure` (HTTPS only)
@@ -31,6 +33,7 @@ mod soar;
 mod state;
 mod triage;
 mod view;
+mod vuln;
 mod web;
 
 use std::net::SocketAddr;
@@ -76,7 +79,9 @@ async fn main() -> Result<()> {
         .context("VIGIL_SOAR_PROTECT")?;
     let playbooks_dir = std::env::var("VIGIL_PLAYBOOKS_DIR").unwrap_or_else(|_| "playbooks".into());
     let soar = soar::Soar::load(std::path::Path::new(&playbooks_dir), guard);
-    let app = router(AppState::new(store, analyzer()?, rules, soar).await.context("restoring detection state")?);
+    let vulns = vuln::Vulns::new();
+    vulns.spawn(store.clone());
+    let app = router(AppState::new(store, analyzer()?, rules, soar, vulns).await.context("restoring detection state")?);
     let listener = tokio::net::TcpListener::bind(listen)
         .await
         .with_context(|| format!("binding {listen}"))?;
@@ -134,6 +139,9 @@ fn router(state: AppState) -> Router {
         .route("/api/v1/actions/{id}/release", post(soar::release))
         .route("/api/v1/playbooks", get(soar::playbooks))
         .route("/api/v1/playbooks/reload", post(soar::reload))
+        .route("/api/v1/vulns", get(vuln::api::list))
+        .route("/api/v1/vulns/rescan", post(vuln::api::rescan))
+        .route("/api/v1/events/{id}/vulns", get(vuln::api::for_event))
         .route("/api/v1/stats", get(view::stats))
         .route("/api/v1/logs", get(view::logs))
         .route("/api/v1/alerts", get(view::alerts))
@@ -153,6 +161,7 @@ fn router(state: AppState) -> Router {
         .route("/api/v1/ingest", post(ingest::ingest))
         .route("/api/v1/heartbeat", post(agents::heartbeat))
         .route("/api/v1/agent/poll", post(soar::poll))
+        .route("/api/v1/agent/inventory", post(vuln::api::inventory))
         .route("/api/v1/auth/login", post(auth::login));
 
     web::with_ui(protected.merge(open)).layer(DefaultBodyLimit::max(MAX_BODY_BYTES)).with_state(state)

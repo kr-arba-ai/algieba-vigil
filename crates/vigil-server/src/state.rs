@@ -27,6 +27,7 @@ use vigil_store::{Store, StoreError};
 
 use crate::parse;
 use crate::soar::{NewAlert, Soar};
+use crate::vuln::Vulns;
 
 /// Default for `detect.group_window_secs` in vigil.toml.
 pub const GROUP_WINDOW_SECS: u64 = 30 * 60;
@@ -42,6 +43,8 @@ pub struct AppState {
     pub rules: Rules,
     /// SOAR: playbooks and protected addresses.
     pub soar: Soar,
+    /// 취약점: lookups and the host index for the vulnerability risk factor.
+    pub vulns: Vulns,
     pipeline: Arc<Mutex<Pipeline>>,
     batches: Arc<AtomicU64>,
 }
@@ -64,7 +67,7 @@ struct Changes {
 
 impl AppState {
     /// Connects detection to the store and restores open events.
-    pub async fn new(store: Store, ai: Option<Arc<dyn Analyzer>>, rules: Rules, soar: Soar) -> Result<Self, StoreError> {
+    pub async fn new(store: Store, ai: Option<Arc<dyn Analyzer>>, rules: Rules, soar: Soar, vulns: Vulns) -> Result<Self, StoreError> {
         rules.switch.replace_disabled(store.disabled_rules().await?);
         let mut grouper = EventGrouper::new(GROUP_WINDOW_SECS);
         let (recent, max_id) = store.recent_open_events(GROUP_WINDOW_SECS).await?;
@@ -76,6 +79,7 @@ impl AppState {
             lockout: Default::default(),
             rules: rules.clone(),
             soar,
+            vulns,
             pipeline: Arc::new(Mutex::new(Pipeline {
                 detectors: vec![
                     Box::new(BruteForce::with_defaults(bruteforce::SSH)),
@@ -145,7 +149,7 @@ impl AppState {
                         continue;
                     }
                     let is_new_alert = p.grouper.placed(alert.id).is_none();
-                    let event = p.grouper.add(&alert).clone();
+                    let mut event = p.grouper.add(&alert).clone();
                     if is_new_alert {
                         let (kind, message) = if event.alert_ids.len() == 1 {
                             (ActivityKind::Created, format!("알림 \"{}\"으로 생성", alert.rule.title))
@@ -165,6 +169,20 @@ impl AppState {
                             agent_id: rec.agent.id,
                             hostname: rec.host.name.clone(),
                         });
+                    }
+                    let destination = rec.destination.as_ref().and_then(|d| d.ip).map(|ip| ip.to_string());
+                    if let Some((pts, why)) = self.vulns.risk_for(&alert, &rec.host.name, destination.as_deref())
+                        && pts > event.risk.vulnerability
+                        && let Some(ev) = p.grouper.update(event.id, |e| e.risk.vulnerability = pts)
+                    {
+                        changes.activities.push(EventActivity {
+                            event_id: ev.id,
+                            at: now,
+                            actor: "system".into(),
+                            kind: ActivityKind::Enriched,
+                            message: format!("위험도 취약점 항목 {pts}점: {why}"),
+                        });
+                        event = ev;
                     }
                     let key = p.grouper.group_key(event.id).unwrap_or_default().to_owned();
                     let id = event.id;

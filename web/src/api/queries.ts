@@ -20,6 +20,8 @@ export const keys = {
   rule: (id: string) => ["rules", id] as const,
   actions: (event?: number) => ["actions", event ?? "all"] as const,
   playbooks: ["playbooks"] as const,
+  vulns: ["vulns"] as const,
+  eventVulns: (id: number) => ["vulns", "event", id] as const,
 };
 
 export const useStats = () => useQuery({ queryKey: keys.stats, queryFn: api.stats, refetchInterval: POLL_MS });
@@ -172,4 +174,18 @@ export const usePlaybooks = () => useQuery({ queryKey: keys.playbooks, queryFn: 
 export function useReloadPlaybooks() {
   const qc = useQueryClient();
   return useMutation({ mutationFn: api.reloadPlaybooks, onSuccess: (d) => qc.setQueryData(keys.playbooks, d) });
+}
+
+export const useVulns = () => useQuery({ queryKey: keys.vulns, queryFn: api.vulns, refetchInterval: 60_000 });
+
+export const useEventVulns = (id: number) =>
+  useQuery({ queryKey: keys.eventVulns(id), queryFn: () => api.eventVulns(id), refetchInterval: 60_000 });
+
+/** Starts a lookup of every host; results show on the next refetches. */
+export function useRescanVulns() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: api.rescanVulns,
+    onSuccess: () => setTimeout(() => void qc.invalidateQueries({ queryKey: ["vulns"] }), 15_000),
+  });
 }

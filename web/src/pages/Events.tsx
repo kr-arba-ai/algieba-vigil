@@ -20,7 +20,6 @@ import { Card, Empty, ErrorBox, Loading } from "../components/States";
 import { ago, dateTime, evtId, severities, severityKo, severityOf, statuses, statusKo } from "../lib/format";
 import { useNow } from "../lib/useNow";
 import type { EventsSearch } from "../router";
-import { leftKo } from "./soar/labels";
 import { byEvent, type EventSoar } from "./soar/summary";
 
 function matches(e: EventView, s: EventsSearch, text: string, soar: Map<number, EventSoar>): boolean {
@@ -65,12 +64,13 @@ export function EventsPage() {
         header: "제목",
         accessorKey: "title",
         cell: ({ row }) => (
-          <>
-            <Link to="/events/$eventId" params={{ eventId: String(row.original.id) }} className="font-medium text-fg hover:text-accent">
-              {row.original.title}
-            </Link>
-            <SoarBadges s={soar.get(row.original.id)} now={now} />
-          </>
+          <Link
+            to="/events/$eventId"
+            params={{ eventId: String(row.original.id) }}
+            className="font-medium text-fg hover:text-accent"
+          >
+            {row.original.title}
+          </Link>
         ),
       },
       { id: "risk", header: "위험도", accessorKey: "risk_score", cell: ({ row }) => <RiskChip score={row.original.risk_score} /> },
@@ -121,7 +121,7 @@ export function EventsPage() {
         ),
       },
     ],
-    [now, soar],
+    [now],
   );
 
   // TanStack Table returns non-memoizable functions by design.
@@ -256,24 +256,5 @@ export function FilterChip({ label, onClear }: { label: string; onClear: () => v
         ×
       </button>
     </span>
-  );
-}
-
-/** "조치 승인 대기" / "차단 중 · 42분 남음" next to an event title. */
-function SoarBadges({ s, now }: { s?: EventSoar; now: number }) {
-  if (!s || (!s.pending && !s.until)) return null;
-  return (
-    <>
-      {s.pending > 0 && (
-        <span className="ml-2 rounded-full border border-warning/40 bg-warning-bg px-2 py-px text-[11.5px] whitespace-nowrap text-warning">
-          조치 승인 대기{s.pending > 1 ? ` ${s.pending}` : ""}
-        </span>
-      )}
-      {s.until && (
-        <span className="ml-2 rounded-full border border-danger/40 bg-danger-soft px-2 py-px text-[11.5px] whitespace-nowrap text-danger">
-          차단 중 · {leftKo(s.until, now)}
-        </span>
-      )}
-    </>
   );
 }

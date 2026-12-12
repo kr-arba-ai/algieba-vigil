@@ -6,6 +6,7 @@ import { ActionsCard } from "./ActionsCard";
 import { AiPanel } from "./AiPanel";
 import { NotesCard } from "./NotesCard";
 import { TriageCard } from "./TriageCard";
+import { VulnsCard } from "./VulnsCard";
 
 const riskFactors: { key: keyof EventDetail["risk"]; label: string; cap: number }[] = [
   { key: "rule_severity", label: "룰 심각도", cap: 40 },
@@ -64,6 +65,8 @@ export function OverviewTab({ ev }: { ev: EventDetail }) {
             </ul>
           </Card>
         </div>
+
+        <VulnsCard ev={ev} />
 
         <AiPanel ev={ev} />
       </div>

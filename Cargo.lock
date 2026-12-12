@@ -3127,6 +3127,7 @@ dependencies = [
  "flate2",
  "getrandom 0.3.4",
  "jiff",
+ "reqwest",
  "serde",
  "serde_json",
  "sha2 0.10.9",
@@ -3141,6 +3142,7 @@ dependencies = [
  "vigil-detect",
  "vigil-soar",
  "vigil-store",
+ "vigil-vuln",
 ]
 
 [[package]]
@@ -3171,6 +3173,13 @@ dependencies = [
 [[package]]
 name = "vigil-vuln"
 version = "0.1.0"
+dependencies = [
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tracing",
+ "vigil-common",
+]
 
 [[package]]
 name = "walkdir"

@@ -18,6 +18,7 @@ import { OverviewPage } from "./pages/Overview";
 import { placeholders, PlaceholderPage } from "./pages/Placeholder";
 import { SoarPage } from "./pages/Soar";
 import { SettingsPage } from "./pages/Settings";
+import { VulnsPage } from "./pages/Vulns";
 
 const str = (v: unknown): string | undefined => (typeof v === "string" && v.trim() !== "" ? v.trim() : undefined);
 const oneOf = <T extends string>(v: unknown, list: readonly T[]): T | undefined =>
@@ -138,13 +139,24 @@ const ruleTestRoute = createRoute({
 
 const soarRoute = createRoute({ getParentRoute: () => appRoute, path: "/soar", component: SoarPage });
 
+export interface VulnsSearch {
+  /** Host name; only that host's vulnerabilities. */
+  host?: string;
+}
+const vulnsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/vulns",
+  component: VulnsPage,
+  validateSearch: (s: Record<string, unknown>): VulnsSearch => ({ host: str(s.host) }),
+});
+
 const placeholderRoutes = placeholders.map((p) =>
   createRoute({ getParentRoute: () => appRoute, path: p.path, component: () => <PlaceholderPage info={p} /> }),
 );
 
 const routeTree = rootRoute.addChildren([
   loginRoute,
-  appRoute.addChildren([overviewRoute, eventsRoute, eventDetailRoute, logsRoute, settingsRoute, accountRoute, aegisRoute, ruleDetailRoute, ruleTestRoute, soarRoute, ...placeholderRoutes]),
+  appRoute.addChildren([overviewRoute, eventsRoute, eventDetailRoute, logsRoute, settingsRoute, accountRoute, aegisRoute, ruleDetailRoute, ruleTestRoute, soarRoute, vulnsRoute, ...placeholderRoutes]),
 ]);
 
 export const router = createRouter({

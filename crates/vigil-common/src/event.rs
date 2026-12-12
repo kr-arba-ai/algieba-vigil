@@ -80,5 +80,7 @@ pub enum ActivityKind {
     Note,
     PlaybookStep,
     AiAnalysis,
+    /// A risk factor was added from other data (vulnerabilities, intel).
+    Enriched,
     Closed,
 }

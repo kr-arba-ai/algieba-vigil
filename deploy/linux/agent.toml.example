@@ -22,6 +22,11 @@ enabled = false
 # never_block = ["192.168.1.50", "10.0.0.0/8"]   # 서버 주소는 자동으로 제외
 # max_block_secs = 86400
 
+# 취약점: 6시간마다 설치 패키지 목록(dpkg, 소스 패키지 이름·버전)을 서버로 보냅니다.
+# 서버가 OSV·CISA KEV·EPSS와 맞춰 봅니다. 기본으로 켜져 있습니다.
+# [inventory]
+# enabled = false
+
 # Debian/Ubuntu: /var/log/auth.log, RHEL 계열: /var/log/secure
 [[source]]
 kind = "linux_auth_log"

@@ -21,6 +21,8 @@ pub struct AgentConfig {
     pub spool: SpoolConfig,
     #[serde(default)]
     pub response: ResponseConfig,
+    #[serde(default)]
+    pub inventory: InventoryConfig,
     #[serde(rename = "source")]
     pub sources: Vec<SourceConfig>,
 }
@@ -92,6 +94,25 @@ fn default_max_block() -> u64 {
 impl Default for ResponseConfig {
     fn default() -> Self {
         Self { enabled: false, never_block: Vec::new(), max_block_secs: default_max_block() }
+    }
+}
+
+/// `[inventory]`: report installed packages (dpkg) every 6 hours for the
+/// 취약점 module. On by default; hosts without dpkg report nothing.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct InventoryConfig {
+    #[serde(default = "yes")]
+    pub enabled: bool,
+}
+
+fn yes() -> bool {
+    true
+}
+
+impl Default for InventoryConfig {
+    fn default() -> Self {
+        Self { enabled: true }
     }
 }
 

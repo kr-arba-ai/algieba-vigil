@@ -26,6 +26,8 @@ import type {
   RuleTestRequest,
   RuleTestResponse,
   Stats,
+  EventVulns,
+  VulnList,
 } from "./types";
 
 export class ApiError extends Error {
@@ -104,6 +106,9 @@ export const api = {
   releaseAction: (id: string) => request<ActionView>(`/actions/${id}/release`, { method: "POST", body: "{}" }),
   playbooks: () => request<PlaybookList>("/playbooks"),
   reloadPlaybooks: () => request<PlaybookList>("/playbooks/reload", { method: "POST", body: "{}" }),
+  vulns: () => request<VulnList>("/vulns"),
+  eventVulns: (id: number) => request<EventVulns>(`/events/${id}/vulns`),
+  rescanVulns: () => request<void>("/vulns/rescan", { method: "POST", body: "{}" }),
   testRule: (r: RuleTestRequest) => request<RuleTestResponse>("/rules/test", { method: "POST", body: JSON.stringify(r) }),
 };
 

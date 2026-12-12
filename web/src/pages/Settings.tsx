@@ -11,7 +11,7 @@ const modules = [
   ["SOAR 승인·실행", "플레이북(playbooks/) 제안 → 분석가 승인 → 에이전트가 IP 차단(nftables)", true],
   ["Prompt + AI 분석", "가명 처리 후 Claude로 이벤트 판정", true],
   ["Scout 헌팅", "AI 가설 기반 로그 탐색", false],
-  ["취약점 (CVE)", "호스트 취약점과 KEV 가산", false],
+  ["취약점 (CVE)", "에이전트 패키지 목록 → OSV 조회, CISA KEV·EPSS, 이벤트 연결과 위험도 가산", true],
 ] as const;
 
 export function SettingsPage() {

@@ -71,6 +71,7 @@ export type ActivityKind =
   | "note"
   | "playbook_step"
   | "ai_analysis"
+  | "enriched"
   | "closed";
 
 export interface EventActivity {
@@ -436,4 +437,83 @@ export interface PlaybookList {
   errors: RuleLoadError[];
   /** Never blocked (VIGIL_SOAR_PROTECT). */
   protected: string[];
+}
+
+// ---------- 취약점 ----------
+
+export interface HostVuln {
+  agent_id: string;
+  hostname: string;
+  /** Source package, e.g. "openssh". */
+  package: string;
+  version: string;
+  /** Version that fixes it; null = no fix shipped yet. */
+  fixed_version: string | null;
+  advisory_id: string;
+  cve: string | null;
+  summary: string;
+  /** Distribution priority: negligible, low, medium, high, critical. */
+  priority: string | null;
+  cvss: number | null;
+  /** Listed in CISA Known Exploited Vulnerabilities. */
+  kev: boolean;
+  ransomware: boolean;
+  /** Probability of exploitation in 30 days (0..1). */
+  epss: number | null;
+  epss_percentile: number | null;
+  published: string | null;
+  first_seen: string;
+}
+
+export type VulnWhy = "cve" | "service";
+
+export interface RelatedEvent {
+  id: number;
+  title: string;
+  status: EventStatus;
+  owner: string | null;
+  risk_score: number;
+  open: boolean;
+  why: VulnWhy;
+}
+
+export interface VulnRow extends HostVuln {
+  events: RelatedEvent[];
+}
+
+export interface HostInventory {
+  agent_id: string;
+  hostname: string;
+  os_id: string;
+  os_version: string;
+  ecosystem: string | null;
+  addresses: string[];
+  package_count: number;
+  collected_at: string;
+  scanned_at: string | null;
+  scan_error: string | null;
+}
+
+export interface VulnHost extends HostInventory {
+  total: number;
+  kev: number;
+  critical: number;
+  under_attack: number;
+}
+
+export interface VulnList {
+  online: boolean;
+  hosts: VulnHost[];
+  vulns: VulnRow[];
+}
+
+export interface EventVulnItem extends HostVuln {
+  why: VulnWhy | "kev" | "top";
+}
+
+export interface EventVulns {
+  online: boolean;
+  hosts: { hostname: string; agent_id: string; total: number; kev: number; scanned_at: string | null; scan_error: string | null }[];
+  items: EventVulnItem[];
+  alert_cves: string[];
 }

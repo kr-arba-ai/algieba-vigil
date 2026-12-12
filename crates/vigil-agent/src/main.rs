@@ -11,6 +11,7 @@ mod config;
 mod firewall;
 mod heartbeat;
 mod host;
+mod inventory;
 mod respond;
 #[cfg(windows)]
 mod service;
@@ -107,6 +108,11 @@ pub async fn run(config_path: PathBuf, shutdown: impl std::future::Future<Output
     } else {
         None
     };
+    let reporting = if cfg.inventory.enabled {
+        Some(tokio::spawn(inventory::run(inventory::Reporter::new(&cfg, agent_id, &hostname)?, stop_rx.clone())))
+    } else {
+        None
+    };
 
     shutdown.await;
     info!("shutting down, flushing pending lines");
@@ -116,6 +122,9 @@ pub async fn run(config_path: PathBuf, shutdown: impl std::future::Future<Output
     }
     let _ = beating.await;
     if let Some(r) = responding {
+        let _ = r.await;
+    }
+    if let Some(r) = reporting {
         let _ = r.await;
     }
     if tokio::time::timeout(Duration::from_secs(15), shipping).await.is_err() {

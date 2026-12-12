@@ -20,6 +20,7 @@ pub mod error;
 pub mod event;
 pub mod heartbeat;
 pub mod ids;
+pub mod inventory;
 pub mod log;
 pub mod module;
 pub mod raw;

@@ -86,6 +86,7 @@ export const activityKo: Record<ActivityKind, string> = {
   note: "메모",
   playbook_step: "플레이북",
   ai_analysis: "AI 분석",
+  enriched: "위험도 보강",
   closed: "종료",
 };
 

@@ -10,6 +10,7 @@ const dot: Record<ActivityKind, string> = {
   note: "bg-faint",
   playbook_step: "bg-info",
   ai_analysis: "bg-gold",
+  enriched: "bg-danger",
   closed: "bg-success",
 };
 

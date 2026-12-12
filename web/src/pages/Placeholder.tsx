@@ -20,13 +20,7 @@ export const placeholders: PlaceholderInfo[] = [
     question: "탐지 룰이 놓친 수상한 흐름이 있는가?",
     points: ["AI가 정해진 가설로 로그를 훑어 만든 리포트", "근거 로그와 함께 이벤트로 올리기", "가설별 실행 이력"],
   },
-  {
-    path: "/vulns",
-    title: "취약점 (CVE)",
-    optional: true,
-    question: "공격받는 호스트에 실제로 악용되는 취약점이 있는가?",
-    points: ["호스트별 CVE와 CVSS·EPSS", "CISA KEV 포함 여부로 위험도 가산", "이벤트와 연결된 취약 호스트 우선 표시"],
-  },
+
   {
     path: "/reports",
     title: "기간 보고서",

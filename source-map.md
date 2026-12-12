@@ -167,7 +167,7 @@
 | `components/LogTable.tsx` | 로그 표 + 행 펼침(파싱 필드·원본, "이 로그로 룰 테스트") |
 | `components/Chips.tsx` · `States.tsx` · `Tabs.tsx` · `Echart.tsx` · `RefreshIndicator.tsx` · `Logo.tsx` | 공용 표시 요소 |
 | `pages/Overview.tsx` (+`overview/AlertTrend.tsx`, `overview/SoarCard.tsx`) | 보안 개요: 처리할 일, 수집 상태(에이전트 = 하트비트, 수집원 = 마지막 로그), 대응 조치 카드(승인 대기·차단 중·실패), 시간별 알림 차트(지연 로드) |
-| `pages/Events.tsx` | 이벤트 목록·필터(상태·위험도·엔터티·담당자·대응 조치 있음), `FilterChip` |
+| `pages/Events.tsx` | 이벤트 목록·필터(상태·위험도·담당자 선택(전체·없음·내 담당·계정별)·엔터티·대응 조치 있음), `FilterChip` |
 | `pages/EventDetail.tsx` + `pages/event/*` | 상세 4탭: 개요(`TriageCard`, `NotesCard`, `AiPanel`), 알림, 로그, 이력 |
 | `pages/LogSearch.tsx` | 로그 검색(문자열·기간·호스트·소스·동작·IP·사용자) |
 | `pages/Login.tsx` | 로그인 화면 |

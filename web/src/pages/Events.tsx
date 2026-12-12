@@ -11,13 +11,14 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 import { useMemo, useState } from "react";
-import { useActions, useEvents } from "../api/queries";
+import { useActions, useEvents, useUsers } from "../api/queries";
 import type { EventView } from "../api/types";
 import { RiskChip, StatusBadge } from "../components/Chips";
 import { Entity, EntityList } from "../components/Entity";
 import { Page, PageHeader } from "../components/Layout";
 import { Card, Empty, ErrorBox, Loading } from "../components/States";
 import { ago, dateTime, evtId, severities, severityKo, severityOf, statuses, statusKo } from "../lib/format";
+import { useUser } from "../lib/session";
 import { useNow } from "../lib/useNow";
 import type { EventsSearch } from "../router";
 import { byEvent, type EventSoar } from "./soar/summary";
@@ -45,11 +46,20 @@ export function EventsPage() {
   const [text, setText] = useState("");
   const now = useNow();
   const actions = useActions();
+  const me = useUser().login;
+  const users = useUsers();
   const soar = useMemo(() => byEvent(actions.data?.actions ?? [], now), [actions.data, now]);
   const [sorting, setSorting] = useState<SortingState>([]);
 
   const rows = useMemo(() => (data ?? []).filter((e) => matches(e, search, text.trim(), soar)), [data, search, text, soar]);
   const set = (patch: Partial<EventsSearch>) => void navigate({ search: (s) => ({ ...s, ...patch }) });
+  // Owner choices: accounts, plus owners on events whose account is gone.
+  const owners = useMemo(() => {
+    const m = new Map<string, string>((users.data ?? []).map((u) => [u.login, u.display_name || u.login]));
+    for (const e of data ?? []) if (e.owner && !m.has(e.owner)) m.set(e.owner, e.owner);
+    if (search.owner && search.owner !== "none" && !m.has(search.owner)) m.set(search.owner, search.owner);
+    return [...m].filter(([login]) => login !== me).sort((a, b) => a[1].localeCompare(b[1], "ko"));
+  }, [users.data, data, me, search.owner]);
 
   const columns = useMemo<ColumnDef<EventView>[]>(
     () => [
@@ -174,6 +184,16 @@ export function EventsPage() {
               </option>
             ))}
           </select>
+          <select className="ctl" value={search.owner ?? ""} onChange={(e) => set({ owner: e.target.value || undefined })} aria-label="담당자">
+            <option value="">담당자 전체</option>
+            <option value="none">담당자 없음</option>
+            <option value={me}>내 담당 ({me})</option>
+            {owners.map(([login, name]) => (
+              <option key={login} value={login}>
+                {name === login ? login : `${name} (${login})`}
+              </option>
+            ))}
+          </select>
           <input className="ctl w-60" placeholder="제목 또는 EVT 번호" value={text} onChange={(e) => setText(e.target.value)} />
           <button
             type="button"
@@ -184,12 +204,6 @@ export function EventsPage() {
             대응 조치 있음
           </button>
           {search.entity && <FilterChip label={`관련: ${search.entity}`} onClear={() => set({ entity: undefined })} />}
-          {search.owner && (
-            <FilterChip
-              label={search.owner === "none" ? "담당자 없음" : `담당: ${search.owner}`}
-              onClear={() => set({ owner: undefined })}
-            />
-          )}
           <span className="ml-auto text-[13px] text-muted">
             <b className="num text-fg-2">{rows.length}</b>건
           </span>

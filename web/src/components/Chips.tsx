@@ -14,7 +14,7 @@ const sevClass: Record<Severity, string> = {
 export function RiskChip({ score }: { score: number }) {
   const sev = severityOf(score);
   return (
-    <span className={`inline-flex h-6 items-center gap-1 rounded-md px-2 text-xs font-semibold ${sevClass[sev]}`}>
+    <span className={`inline-flex h-6 shrink-0 items-center gap-1 rounded-md px-2 text-xs font-semibold whitespace-nowrap ${sevClass[sev]}`}>
       <span className="num">{score}</span>
       {severityKo[sev]}
     </span>

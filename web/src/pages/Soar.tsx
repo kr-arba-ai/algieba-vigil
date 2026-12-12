@@ -13,8 +13,7 @@ import { hasRole, useUser } from "../lib/session";
 import { useNow } from "../lib/useNow";
 import { ActionItem, StatusPill } from "./soar/ActionItem";
 import { durationKo } from "./soar/labels";
-
-const DAY_MS = 24 * 3600 * 1000;
+import { summarize } from "./soar/summary";
 
 export function SoarPage() {
   const { data, error, isPending } = useActions();
@@ -23,11 +22,7 @@ export function SoarPage() {
   const now = useNow();
 
   const all = data?.actions ?? [];
-  const pending = all.filter((a) => a.status === "proposed");
-  const inForce = all.filter((a) => a.in_force);
-  const recent = (a: ActionView) => a.finished_at && now - new Date(a.finished_at).getTime() < DAY_MS;
-  const done24 = all.filter((a) => a.status === "succeeded" && recent(a)).length;
-  const bad24 = all.filter((a) => (a.status === "failed" || a.status === "rejected" || a.status === "expired") && recent(a)).length;
+  const { pending, inForce, done24, bad24 } = summarize(all, now);
 
   return (
     <>

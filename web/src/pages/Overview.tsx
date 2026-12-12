@@ -13,6 +13,7 @@ import { useUser } from "../lib/session";
 import { ago, datasetKo, type Severity, severities, severityKo, severityOf } from "../lib/format";
 import { useNow } from "../lib/useNow";
 import type { EventsSearch } from "../router";
+import { SoarCard } from "./overview/SoarCard";
 
 const AlertTrend = lazy(() => import("./overview/AlertTrend"));
 
@@ -31,7 +32,10 @@ export function OverviewPage() {
         {events.error && !events.data ? <ErrorBox error={events.error} /> : <TodoKpis events={events.data} me={me} now={now} />}
         <div className="grid gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
           <TodoList events={events.data} loading={events.isPending} now={now} />
-          <CollectionHealth now={now} />
+          <div className="flex min-w-0 flex-col gap-5">
+            <CollectionHealth now={now} />
+            <SoarCard now={now} />
+          </div>
         </div>
         <TrendCard />
       </Page>

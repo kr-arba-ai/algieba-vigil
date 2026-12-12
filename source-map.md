@@ -1,6 +1,6 @@
 # source-map — Algieba Vigil
 
-최종 확인: 2026-12-12 · 측정 기준: git 추적 파일 194개, 약 17902줄 (Cargo.lock, web/package-lock.json 제외)
+최종 확인: 2026-12-12 · 측정 기준: git 추적 파일 196개, 약 18060줄 (Cargo.lock, web/package-lock.json 제외)
 읽지 않는 경로: `target/`, `Cargo.lock`, `web/node_modules/`, `web/dist/`, `web/package-lock.json`
 
 ## 디렉터리
@@ -150,8 +150,8 @@
 | `components/Entity.tsx` | 엔터티 피벗 메뉴(로그 검색·관련 이벤트·복사), `EntityList` |
 | `components/LogTable.tsx` | 로그 표 + 행 펼침(파싱 필드·원본, "이 로그로 룰 테스트") |
 | `components/Chips.tsx` · `States.tsx` · `Tabs.tsx` · `Echart.tsx` · `RefreshIndicator.tsx` · `Logo.tsx` | 공용 표시 요소 |
-| `pages/Overview.tsx` (+`overview/AlertTrend.tsx`) | 보안 개요: 처리할 일, 수집 상태(에이전트 = 하트비트, 수집원 = 마지막 로그), 시간별 알림 차트(지연 로드) |
-| `pages/Events.tsx` | 이벤트 목록·필터(상태·위험도·엔터티·담당자), `FilterChip` |
+| `pages/Overview.tsx` (+`overview/AlertTrend.tsx`, `overview/SoarCard.tsx`) | 보안 개요: 처리할 일, 수집 상태(에이전트 = 하트비트, 수집원 = 마지막 로그), 대응 조치 카드(승인 대기·차단 중·실패), 시간별 알림 차트(지연 로드) |
+| `pages/Events.tsx` | 이벤트 목록·필터(상태·위험도·엔터티·담당자·대응 조치 있음), 제목 옆 SOAR 배지 `SoarBadges`, `FilterChip` |
 | `pages/EventDetail.tsx` + `pages/event/*` | 상세 4탭: 개요(`TriageCard`, `NotesCard`, `AiPanel`), 알림, 로그, 이력 |
 | `pages/LogSearch.tsx` | 로그 검색(문자열·기간·호스트·소스·동작·IP·사용자) |
 | `pages/Login.tsx` | 로그인 화면 |
@@ -160,6 +160,7 @@
 | `pages/aegis/Trace.tsx` · `Switch.tsx` · `labels.ts` · `samples.ts` | 조건 추적 트리, 켜기 스위치(관리자), 한국어 라벨·오탐률, 예시 로그 |
 | `pages/Soar.tsx` | SOAR 승인·실행(`/soar`): 승인 대기, 차단 중, 기록 표, 플레이북 목록·보호 주소, 에이전트 대응 기능 켜짐 여부 |
 | `pages/soar/ActionItem.tsx` · `labels.ts` | 조치 하나(상태·대상·이유·승인/거절/지금 해제 버튼·진행 기록), 상태 한국어·색, 남은 시간 |
+| `pages/soar/summary.ts` | 조치 목록 → 요약(`summarize`: 승인 대기·차단 중·24시간 집계), 이벤트별 상태(`byEvent`), `inForceAt` |
 | `pages/event/ActionsCard.tsx` | 이벤트 상세 개요의 "대응 조치" 카드(없으면 숨김) |
 | `pages/Settings.tsx` | 모듈 설정: 모듈 사용 여부 |
 | `pages/AccountSettings.tsx` + `pages/settings/*` | 계정 설정(`/account`): 내 계정·비밀번호 변경(`MyAccountCard`), 계정 관리(`AccountsCard`)·인증 기록(`AuditCard`)은 관리자만 |

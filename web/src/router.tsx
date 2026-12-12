@@ -51,6 +51,8 @@ export interface EventsSearch {
   entity?: string;
   /** Owner login, or "none" for unassigned. */
   owner?: string;
+  /** Only events with SOAR actions. */
+  soar?: true;
 }
 const eventsRoute = createRoute({
   getParentRoute: () => appRoute,
@@ -61,6 +63,7 @@ const eventsRoute = createRoute({
     sev: oneOf(s.sev, severities),
     entity: str(s.entity),
     owner: str(s.owner),
+    soar: s.soar === true || s.soar === "true" ? true : undefined,
   }),
 });
 

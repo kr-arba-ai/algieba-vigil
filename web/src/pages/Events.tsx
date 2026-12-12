@@ -11,7 +11,7 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 import { useMemo, useState } from "react";
-import { useEvents } from "../api/queries";
+import { useActions, useEvents } from "../api/queries";
 import type { EventView } from "../api/types";
 import { RiskChip, StatusBadge } from "../components/Chips";
 import { Entity, EntityList } from "../components/Entity";
@@ -20,8 +20,11 @@ import { Card, Empty, ErrorBox, Loading } from "../components/States";
 import { ago, dateTime, evtId, severities, severityKo, severityOf, statuses, statusKo } from "../lib/format";
 import { useNow } from "../lib/useNow";
 import type { EventsSearch } from "../router";
+import { leftKo } from "./soar/labels";
+import { byEvent, type EventSoar } from "./soar/summary";
 
-function matches(e: EventView, s: EventsSearch, text: string): boolean {
+function matches(e: EventView, s: EventsSearch, text: string, soar: Map<number, EventSoar>): boolean {
+  if (s.soar && !soar.has(e.id)) return false;
   if (s.status === "open" ? e.status === "closed" : s.status && e.status !== s.status) return false;
   if (s.sev && severityOf(e.risk_score) !== s.sev) return false;
   if (s.owner === "none" ? e.owner : s.owner && e.owner !== s.owner) return false;
@@ -42,9 +45,11 @@ export function EventsPage() {
   const { data, error, isPending } = useEvents();
   const [text, setText] = useState("");
   const now = useNow();
+  const actions = useActions();
+  const soar = useMemo(() => byEvent(actions.data?.actions ?? [], now), [actions.data, now]);
   const [sorting, setSorting] = useState<SortingState>([]);
 
-  const rows = useMemo(() => (data ?? []).filter((e) => matches(e, search, text.trim())), [data, search, text]);
+  const rows = useMemo(() => (data ?? []).filter((e) => matches(e, search, text.trim(), soar)), [data, search, text, soar]);
   const set = (patch: Partial<EventsSearch>) => void navigate({ search: (s) => ({ ...s, ...patch }) });
 
   const columns = useMemo<ColumnDef<EventView>[]>(
@@ -60,13 +65,12 @@ export function EventsPage() {
         header: "제목",
         accessorKey: "title",
         cell: ({ row }) => (
-          <Link
-            to="/events/$eventId"
-            params={{ eventId: String(row.original.id) }}
-            className="font-medium text-fg hover:text-accent"
-          >
-            {row.original.title}
-          </Link>
+          <>
+            <Link to="/events/$eventId" params={{ eventId: String(row.original.id) }} className="font-medium text-fg hover:text-accent">
+              {row.original.title}
+            </Link>
+            <SoarBadges s={soar.get(row.original.id)} now={now} />
+          </>
         ),
       },
       { id: "risk", header: "위험도", accessorKey: "risk_score", cell: ({ row }) => <RiskChip score={row.original.risk_score} /> },
@@ -117,7 +121,7 @@ export function EventsPage() {
         ),
       },
     ],
-    [now],
+    [now, soar],
   );
 
   // TanStack Table returns non-memoizable functions by design.
@@ -171,6 +175,14 @@ export function EventsPage() {
             ))}
           </select>
           <input className="ctl w-60" placeholder="제목 또는 EVT 번호" value={text} onChange={(e) => setText(e.target.value)} />
+          <button
+            type="button"
+            onClick={() => set({ soar: search.soar ? undefined : true })}
+            className={`ctl ${search.soar ? "border-accent/40 bg-accent-soft font-semibold text-accent" : "text-muted"}`}
+            aria-pressed={!!search.soar}
+          >
+            대응 조치 있음
+          </button>
           {search.entity && <FilterChip label={`관련: ${search.entity}`} onClear={() => set({ entity: undefined })} />}
           {search.owner && (
             <FilterChip
@@ -244,5 +256,24 @@ export function FilterChip({ label, onClear }: { label: string; onClear: () => v
         ×
       </button>
     </span>
+  );
+}
+
+/** "조치 승인 대기" / "차단 중 · 42분 남음" next to an event title. */
+function SoarBadges({ s, now }: { s?: EventSoar; now: number }) {
+  if (!s || (!s.pending && !s.until)) return null;
+  return (
+    <>
+      {s.pending > 0 && (
+        <span className="ml-2 rounded-full border border-warning/40 bg-warning-bg px-2 py-px text-[11.5px] whitespace-nowrap text-warning">
+          조치 승인 대기{s.pending > 1 ? ` ${s.pending}` : ""}
+        </span>
+      )}
+      {s.until && (
+        <span className="ml-2 rounded-full border border-danger/40 bg-danger-soft px-2 py-px text-[11.5px] whitespace-nowrap text-danger">
+          차단 중 · {leftKo(s.until, now)}
+        </span>
+      )}
+    </>
   );
 }

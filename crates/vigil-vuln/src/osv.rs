@@ -14,9 +14,18 @@ const BATCH: usize = 1000;
 /// Follow-up pages per package (a page holds 1000 ids).
 const MAX_PAGES: usize = 3;
 
-/// Advisory ids for each package, in the order given. USN notices are left
+/// One advisory a package version is affected by.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Hit {
+    pub id: String,
+    /// When OSV last changed the advisory (RFC 3339). A cached copy older
+    /// than this is fetched again.
+    pub modified: Option<String>,
+}
+
+/// Advisories for each package, in the order given. USN notices are left
 /// out: they repeat the per-CVE advisories in bundles.
-pub async fn query(http: &reqwest::Client, ecosystem: &str, packages: &[Package]) -> Result<Vec<Vec<String>>> {
+pub async fn query(http: &reqwest::Client, ecosystem: &str, packages: &[Package]) -> Result<Vec<Vec<Hit>>> {
     let mut out = Vec::with_capacity(packages.len());
     for chunk in packages.chunks(BATCH) {
         let queries: Vec<Value> = chunk.iter().map(|p| one(ecosystem, p, None)).collect();
@@ -34,7 +43,7 @@ pub async fn query(http: &reqwest::Client, ecosystem: &str, packages: &[Package]
                 token = r["next_page_token"].as_str().map(str::to_owned);
             }
             ids.sort();
-            ids.dedup();
+            ids.dedup_by(|a, b| a.id == b.id);
             out.push(ids);
         }
     }
@@ -49,10 +58,17 @@ fn one(ecosystem: &str, p: &Package, page_token: Option<&str>) -> Value {
     q
 }
 
-fn ids(r: &Value) -> Vec<String> {
+fn ids(r: &Value) -> Vec<Hit> {
     r["vulns"]
         .as_array()
-        .map(|a| a.iter().filter_map(|v| v["id"].as_str()).filter(|id| !id.starts_with("USN-")).map(str::to_owned).collect())
+        .map(|a| {
+            a.iter()
+                .filter_map(|v| {
+                    let id = v["id"].as_str().filter(|id| !id.starts_with("USN-"))?;
+                    Some(Hit { id: id.to_owned(), modified: v["modified"].as_str().map(str::to_owned) })
+                })
+                .collect()
+        })
         .unwrap_or_default()
 }
 
@@ -177,6 +193,9 @@ mod tests {
         assert_eq!(a.cvss, Some(7.5));
         assert_eq!(a.fixed_in("openssh"), Some("1:9.6p1-3ubuntu13.4"));
         assert_eq!(a.fixed_in("sudo"), None);
-        assert_eq!(ids(&json!({"vulns": [{"id": "USN-1"}, {"id": "UBUNTU-CVE-1"}]})), vec!["UBUNTU-CVE-1".to_owned()]);
+        assert_eq!(
+            ids(&json!({"vulns": [{"id": "USN-1"}, {"id": "UBUNTU-CVE-1", "modified": "2026-12-11T13:03:29.379042Z"}]})),
+            vec![Hit { id: "UBUNTU-CVE-1".into(), modified: Some("2026-12-11T13:03:29.379042Z".into()) }]
+        );
     }
 }

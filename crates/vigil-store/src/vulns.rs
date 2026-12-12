@@ -162,13 +162,21 @@ impl Store {
         Ok(())
     }
 
-    /// Of `ids`, those cached since `since`.
-    pub async fn fresh_advisories(&self, ids: &[String], since: Timestamp) -> Result<HashSet<String>> {
-        let rows = sqlx::query("SELECT id FROM advisories WHERE id = ANY($1) AND fetched_at >= $2::timestamptz")
-            .bind(ids)
-            .bind(ts_text(since))
-            .fetch_all(&self.pg)
-            .await?;
+    /// Of `hits` (`advisory id, modified time OSV reports now`), those whose
+    /// cached copy is at least that new. Without a reported time, any cached
+    /// copy counts.
+    pub async fn current_advisories(&self, hits: &[(String, Option<String>)]) -> Result<HashSet<String>> {
+        let ids: Vec<&str> = hits.iter().map(|h| h.0.as_str()).collect();
+        let modified: Vec<Option<&str>> = hits.iter().map(|h| h.1.as_deref()).collect();
+        let rows = sqlx::query(
+            "SELECT a.id FROM advisories a
+             JOIN UNNEST($1::text[], $2::text[]) AS t(id, m) ON a.id = t.id
+             WHERE t.m IS NULL OR a.modified::timestamptz >= t.m::timestamptz",
+        )
+        .bind(&ids)
+        .bind(&modified)
+        .fetch_all(&self.pg)
+        .await?;
         rows.iter().map(|r| Ok(r.try_get("id")?)).collect()
     }
 

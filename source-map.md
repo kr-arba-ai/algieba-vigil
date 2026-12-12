@@ -1,6 +1,6 @@
 # source-map — Algieba Vigil
 
-최종 확인: 2026-12-12 · 측정 기준: git 추적 파일 210개, 약 20561줄 (Cargo.lock, web/package-lock.json 제외)
+최종 확인: 2026-12-12 · 측정 기준: git 추적 파일 210개, 약 20619줄 (Cargo.lock, web/package-lock.json 제외)
 읽지 않는 경로: `target/`, `Cargo.lock`, `web/node_modules/`, `web/dist/`, `web/package-lock.json`
 
 ## 디렉터리
@@ -74,7 +74,7 @@
 | `main.rs` | 진입점, `VIGIL_LISTEN`·`VIGIL_PG_URL`·`VIGIL_CH_*`·`VIGIL_ADMIN_*`·`VIGIL_RULES_DIR` 환경 변수, `router()`(로그인 필요 / 공개 경로 분리) |
 | `auth.rs` | 로그인·로그아웃·세션 쿠키(`vigil_session`, 토큰 SHA-256만 저장), `require_auth` 미들웨어 → `CurrentUser`, `need(Role)`, `Lockout`(5회/15분 → 5분 차단), 계정 API, `bootstrap()`(첫 관리자), 세션 정리 |
 | `soar.rs` | SOAR: `Soar`(플레이북 + `Guard`, `reload()`), `on_new_alerts()`(새 알림 → 제안, 중복 제외, 이력), API `list/approve/decline/release/playbooks/reload`, 에이전트 `poll`(결과 기록 → 만료 처리 → 명령 전달) |
-| `vuln/mod.rs` | 취약점: `Vulns`(OSV 조회 → `host_vulns` 교체 → KEV(하루 캐시)·EPSS 갱신, 하루마다 전체 재조회, `VIGIL_VULN_ONLINE`), `HostIndex`(호스트·주소 → CVE·KEV·패키지별 최고 CVSS), `risk_for()`(위험도 취약점 항목 점수·이유) |
+| `vuln/mod.rs` | 취약점: `Vulns`(OSV 조회 → 바뀐 권고만 다시 받기 → `host_vulns` 교체 → KEV(하루 캐시)·EPSS 갱신, 매시간 확인해 하루 지난 호스트 재조회 `rescan_due`, `VIGIL_VULN_ONLINE`), `HostIndex`(호스트·주소 → CVE·KEV·패키지별 최고 CVSS), `risk_for()`(위험도 취약점 항목 점수·이유) |
 | `vuln/api.rs` | 취약점 API: 에이전트 `inventory`, `list`(호스트·취약점 + 관련 이벤트·처리 상황), `for_event`(이벤트의 관련 취약점), `rescan`. 연결 규칙 `links()`/`relate()`(`cve`·`service`) |
 | `rules.rs` | Aegis API: `list`(룰 + 켜짐 + 숫자), `detail`(YAML·최근 알림), `patch`(켜기·끄기, 관리자), `reload`(관리자), `test`(저장 로그 id 또는 원본 줄 × 룰 하나/초안/전체 → 조건별 추적). 실제 로그 줄 테스트 |
 | `ingest.rs` | `ingest()`: gzip NDJSON → `RawLog` 검증, 4xx/2xx 규칙 |
@@ -122,7 +122,7 @@
 | 파일 | 용도 · 핵심 심볼 |
 |---|---|
 | `lib.rs` | `http()`, `Error`, 내부 `json()` |
-| `osv.rs` | `query()`(querybatch, 1000개씩, USN 제외, 다음 페이지 3번까지), `advisory()`/`parse()` → `Advisory`(CVE·요약·배포판 우선순위·CVSS·패키지별 수정 버전) |
+| `osv.rs` | `query()` → `Hit`(id·modified)(querybatch, 1000개씩, USN 제외, 다음 페이지 3번까지), `advisory()`/`parse()` → `Advisory`(CVE·요약·배포판 우선순위·CVSS·패키지별 수정 버전) |
 | `intel.rs` | `kev()`/`parse_kev()`(CISA KEV), `epss()`/`parse_epss()`(FIRST EPSS, 80개씩) |
 | `cvss.rs` | `base_score()`: CVSS 3.x 벡터 → 기본 점수 |
 | `ecosystem.rs` | `osv_ecosystem()`(ubuntu 24.04 → `Ubuntu:24.04:LTS`, debian), `skipped()`(커널 패키지 제외) |
@@ -136,7 +136,7 @@
 | `src/auth.rs` | PostgreSQL `users`·`sessions`·`auth_audit`: `Role`, `User`, `create_user/update_user/user_for_login`, `session_user/touch/delete`, `audit/audit_log` |
 | `src/rules.rs` | PostgreSQL `rule_settings`: `disabled_rules()`, `set_rule_enabled()`, `rule_stats()`(7일 알림·30일 종료/오탐), `rule_alerts()` |
 | `src/actions.rs` | PostgreSQL `response_actions`(= 명령 대기열): `ActionRecord`(`in_force()`, `expires_at()`), `insert_action`, `action_open`(중복 확인), `actions`, `decide_action`, `expire_actions`, `take_commands`, `finish_action`(차단이면 `active_until`), `mark_released`. 상태 변경은 `WHERE status = …`로 한 번만 |
-| `src/vulns.rs` | PostgreSQL 취약점: `save_inventory`, `inventories/inventory`, `host_packages`, `scan_finished`, `fresh_advisories`·`save_advisory`·`advisory_fixes`, `replace_host_vulns`, `fresh_intel`·`save_intel`, `host_vulns()` → `HostVuln`(KEV·CVSS 순) |
+| `src/vulns.rs` | PostgreSQL 취약점: `save_inventory`, `inventories/inventory`, `host_packages`, `scan_finished`, `current_advisories`(OSV `modified`와 비교)·`save_advisory`·`advisory_fixes`, `replace_host_vulns`, `fresh_intel`·`save_intel`, `host_vulns()` → `HostVuln`(KEV·CVSS 순) |
 | `src/agents.rs` | PostgreSQL `agents`: `record_heartbeat()`(업서트), `agents()` → `AgentRecord` |
 | `src/meta.rs` | PostgreSQL: `save_event/save_alert`(업서트), `update_event()`, `add_activity/activities`, `alerts/events/event`, `recent_open_events()`, `alerts_per_hour()`, `meta_counts()` |
 | `schema/clickhouse.sql` | `logs` 테이블 (MergeTree, 일 파티션, TTL) |

@@ -4,8 +4,11 @@
 //! Flow: an agent reports packages (`POST /api/v1/agent/inventory`, every
 //! 6 h) -> the server looks the source packages up on OSV.dev (advisories
 //! cached a week) -> stores what the host has now -> refreshes KEV (daily)
-//! and EPSS for those CVEs -> rebuilds the index. All hosts are looked up
-//! again once a day, since new advisories appear without package changes.
+//! and EPSS for those CVEs -> rebuilds the index. Hosts not looked up for a
+//! day are looked up again (checked hourly, so restarts do not delay it),
+//! since new advisories appear without package changes. An advisory is
+//! fetched again whenever OSV reports a newer `modified` time for it (new
+//! fix, new score), so the cache never goes stale.
 //!
 //! `VIGIL_VULN_ONLINE=0` turns lookups off (inventories are still kept).
 
@@ -22,14 +25,15 @@ use vigil_common::alert::Alert;
 use vigil_common::ids::AgentId;
 use vigil_store::{CveIntel, NewAdvisory, Store};
 use vigil_vuln::intel::Kev;
+use vigil_vuln::osv::Hit;
 use vigil_vuln::{ecosystem, intel, link, osv};
 
-/// Cached advisories older than this are fetched again.
-const ADVISORY_TTL_SECS: i64 = 7 * 86_400;
 /// KEV catalogue and EPSS scores are refreshed after this.
 const INTEL_TTL_SECS: i64 = 86_400;
-/// Every host is looked up again this often.
-const RESCAN_EVERY: Duration = Duration::from_secs(86_400);
+/// A host is looked up again when its last lookup is older than this.
+const RESCAN_AFTER_SECS: i64 = 86_400;
+/// How often hosts due for a lookup are searched for.
+const RESCAN_CHECK: Duration = Duration::from_secs(3600);
 /// Parallel advisory fetches.
 const FETCH_PARALLEL: usize = 8;
 
@@ -98,18 +102,42 @@ impl Vulns {
         self.inner.index.read().expect("vuln index lock poisoned")
     }
 
-    /// Builds the index from storage, then looks every host up once a day.
+    /// Builds the index from storage, then every hour looks up the hosts
+    /// whose last lookup is a day old (or that never had one).
     pub fn spawn(&self, store: Store) {
         let me = self.clone();
         tokio::spawn(async move {
             if let Err(e) = me.rebuild_index(&store).await {
                 error!(error = %e, "building the vulnerability index failed");
             }
+            let mut tick = tokio::time::interval(RESCAN_CHECK);
             loop {
-                tokio::time::sleep(RESCAN_EVERY).await;
-                me.rescan_all(&store).await;
+                tick.tick().await;
+                me.rescan_due(&store).await;
             }
         });
+    }
+
+    async fn rescan_due(&self, store: &Store) {
+        if !self.inner.online {
+            return;
+        }
+        let hosts = match store.inventories().await {
+            Ok(h) => h,
+            Err(e) => return error!(error = %e, "listing inventories failed"),
+        };
+        let now = Timestamp::now();
+        for h in hosts.into_iter().filter(|h| h.ecosystem.is_some()) {
+            let due = h
+                .scanned_at
+                .as_deref()
+                .and_then(|t| t.parse::<Timestamp>().ok())
+                .is_none_or(|t| now.duration_since(t).as_secs() >= RESCAN_AFTER_SECS);
+            if due && let Ok(id) = h.agent_id.parse() {
+                info!(host = %h.hostname, "daily vulnerability lookup");
+                self.scan(store, AgentId(id)).await;
+            }
+        }
     }
 
     pub async fn rescan_all(&self, store: &Store) {
@@ -163,14 +191,17 @@ impl Vulns {
         let packages: Vec<_> = store.host_packages(agent).await.map_err(db)?.into_iter().filter(|p| !ecosystem::skipped(&p.name)).collect();
         let found = osv::query(http, &eco, &packages).await.map_err(|e| e.to_string())?;
 
-        // Advisory details, fetched only when not cached recently.
-        let mut all: Vec<String> = found.iter().flatten().cloned().collect();
-        all.sort();
-        all.dedup();
+        // Advisory details: fetched when not cached or changed on OSV since.
+        let mut hits: Vec<(String, Option<String>)> = found.iter().flatten().map(|h| (h.id.clone(), h.modified.clone())).collect();
+        hits.sort();
+        hits.dedup_by(|a, b| a.0 == b.0);
+        let all: Vec<String> = hits.iter().map(|h| h.0.clone()).collect();
         let now = Timestamp::now();
-        let since = now - jiff::SignedDuration::from_secs(ADVISORY_TTL_SECS);
-        let fresh = store.fresh_advisories(&all, since).await.map_err(db)?;
-        let missing: Vec<String> = all.iter().filter(|id| !fresh.contains(*id)).cloned().collect();
+        let current = store.current_advisories(&hits).await.map_err(db)?;
+        let missing: Vec<String> = all.iter().filter(|id| !current.contains(*id)).cloned().collect();
+        if !missing.is_empty() {
+            info!(%agent, fetch = missing.len(), cached = current.len(), "fetching new or changed advisories");
+        }
         for chunk in missing.chunks(FETCH_PARALLEL) {
             let mut set = JoinSet::new();
             for id in chunk {
@@ -190,8 +221,8 @@ impl Vulns {
         let fixes = store.advisory_fixes(&all).await.map_err(db)?;
         let mut rows = Vec::new();
         let mut cves = HashSet::new();
-        for (p, ids) in packages.iter().zip(&found) {
-            for id in ids {
+        for (p, hits) in packages.iter().zip(&found) {
+            for Hit { id, .. } in hits {
                 let Some((cve, fixed)) = fixes.get(id) else { continue };
                 let fixed = fixed.iter().find(|(name, _)| name == &p.name).map(|(_, v)| v.clone());
                 rows.push((p.name.clone(), id.clone(), p.version.clone(), fixed));

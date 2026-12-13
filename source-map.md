@@ -1,6 +1,6 @@
 # source-map — Algieba Vigil
 
-최종 확인: 2026-12-13 · 측정 기준: git 추적 파일 211개, 약 20685줄 (Cargo.lock, web/package-lock.json 제외)
+최종 확인: 2026-12-13 · 측정 기준: git 추적 파일 213개, 약 20685줄 (Cargo.lock, web/package-lock.json 제외)
 읽지 않는 경로: `target/`, `Cargo.lock`, `web/node_modules/`, `web/dist/`, `web/package-lock.json`
 
 ## 디렉터리

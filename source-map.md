@@ -1,6 +1,6 @@
 # source-map — Algieba Vigil
 
-최종 확인: 2026-12-12 · 측정 기준: git 추적 파일 210개, 약 20619줄 (Cargo.lock, web/package-lock.json 제외)
+최종 확인: 2026-12-13 · 측정 기준: git 추적 파일 211개, 약 20685줄 (Cargo.lock, web/package-lock.json 제외)
 읽지 않는 경로: `target/`, `Cargo.lock`, `web/node_modules/`, `web/dist/`, `web/package-lock.json`
 
 ## 디렉터리
@@ -26,6 +26,7 @@
 | `deploy/storage/` | 저장소 호스트용 `docker-compose.yml`(PostgreSQL 17, ClickHouse 25.8), `.env.example` |
 | `deploy/storage-tunnel.ps1` | 예비용 PC → 저장소 SSH 터널 (15432→5432, 18123→8123). 지금은 보안 그룹 `vigil-storage`로 직접 연결 |
 | `deploy/dev-server.ps1` | 저장소 루트 `.env`(git 제외)를 읽어 서버 실행 |
+| `deploy/reset-password.py` | 로그인 못 할 때 계정 비밀번호 직접 재설정 (`.env`의 PG, 숨김 입력, argon2id, 세션 삭제, 감사 `password_reset`/`cli`) |
 | `deploy/windows/agent.toml.example` | Windows 호스트용 에이전트 설정 예시 (Security 채널, 이벤트 ID 목록) |
 | `deploy/windows/install-agent.ps1` | 관리자 PowerShell: 빌드(-Build) → Program Files 복사 → ProgramData 설정(최초만) → 서비스 `VigilAgent` 등록·시작, 업그레이드 겸용 |
 | `deploy/windows/uninstall-agent.ps1` | 서비스·바이너리 제거 (`-Purge`면 ProgramData까지) |

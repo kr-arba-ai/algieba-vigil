@@ -400,11 +400,11 @@ mod tests {
         let v = Vulns::new();
         {
             let mut idx = v.inner.index.write().unwrap();
-            idx.addresses.insert("10.10.0.128".into(), "arba-w1".into());
+            idx.addresses.insert("198.51.100.128".into(), "web-01".into());
             idx.hosts.insert(
-                "arba-w1".into(),
+                "web-01".into(),
                 HostSummary {
-                    hostname: "arba-w1".into(),
+                    hostname: "web-01".into(),
                     cves: ["CVE-2024-6387".to_owned(), "CVE-2023-1".to_owned()].into(),
                     kev: vec!["CVE-2023-1".into()],
                     max_cvss: [("openssh".to_owned(), 9.8)].into(),
@@ -412,11 +412,11 @@ mod tests {
             );
         }
         // The alert names a CVE the host has: full points, found via the destination address.
-        let (pts, why) = v.risk_for(&alert("suricata-1", "ET EXPLOIT regreSSHion (CVE-2024-6387)"), "sensor", Some("10.10.0.128")).unwrap();
+        let (pts, why) = v.risk_for(&alert("suricata-1", "ET EXPLOIT regreSSHion (CVE-2024-6387)"), "sensor", Some("198.51.100.128")).unwrap();
         assert_eq!(pts, link::points::CVE_MATCH);
         assert!(why.contains("CVE-2024-6387"));
         // No CVE in the alert: the KEV on the host still counts.
-        assert_eq!(v.risk_for(&alert("vigil-ssh-brute-force", "SSH brute force"), "ARBA-W1", None).unwrap().0, link::points::KEV_ON_HOST);
+        assert_eq!(v.risk_for(&alert("vigil-ssh-brute-force", "SSH brute force"), "WEB-01", None).unwrap().0, link::points::KEV_ON_HOST);
         // Unknown host: nothing.
         assert!(v.risk_for(&alert("vigil-ssh-brute-force", "SSH brute force"), "other", None).is_none());
     }

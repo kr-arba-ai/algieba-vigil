@@ -142,10 +142,10 @@ mod tests {
     fn replaces_whole_tokens_and_restores() {
         let mut p = Pseudonymizer::new();
         p.add(Kind::User, "root");
-        p.add(Kind::Host, "arba-w1");
-        let r = p.redact_mut("Failed password for root from 10.0.0.1 port 22 on arba-w1; rootkit at 10.0.0.12, v6 ::1.");
+        p.add(Kind::Host, "web-01");
+        let r = p.redact_mut("Failed password for root from 10.0.0.1 port 22 on web-01; rootkit at 10.0.0.12, v6 ::1.");
         assert_eq!(r.text, "Failed password for USER_1 from IP_1 port 22 on HOST_1; rootkit at IP_2, v6 IP_3.");
-        assert_eq!(restore("IP_1 and IP_2 tried USER_1 on HOST_1", &r.mappings), "10.0.0.1 and 10.0.0.12 tried root on arba-w1");
+        assert_eq!(restore("IP_1 and IP_2 tried USER_1 on HOST_1", &r.mappings), "10.0.0.1 and 10.0.0.12 tried root on web-01");
     }
 
     #[test]

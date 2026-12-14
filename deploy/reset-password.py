@@ -5,7 +5,7 @@ admin). The new password is typed at a hidden prompt and never printed.
 The account is logged out everywhere and the reset is written to the
 auth audit log (actor `cli`).
 
-    python deploy/reset-password.py arba
+    python deploy/reset-password.py admin
 
 Reads VIGIL_PG_URL from the repo's .env, like dev-server.ps1.
 Needs: pip install "psycopg[binary]" argon2-cffi

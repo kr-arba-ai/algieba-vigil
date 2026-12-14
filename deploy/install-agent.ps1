@@ -1,8 +1,15 @@
 ﻿# Copies the packaged agent to a Linux host and installs it there.
-# Usage: .\deploy\install-agent.ps1 ubuntu@192.168.1.206
+# Usage: .\deploy\install-agent.ps1 [user@linux-host]
+# Without an argument the target comes from VIGIL_AGENT_SSH in .env.
 # Run build-agent.ps1 first. The user needs passwordless sudo on the host.
 # An existing /etc/vigil/agent.toml on the host is kept.
-param([Parameter(Mandatory)][string]$Target)
+param([string]$Target)
+if (-not $Target) {
+    . (Join-Path $PSScriptRoot 'load-env.ps1')
+    Import-VigilEnv
+    $Target = $env:VIGIL_AGENT_SSH
+}
+if (-not $Target) { throw 'give user@linux-host or set VIGIL_AGENT_SSH in .env' }
 # Native tools write progress to stderr; failures are caught via $LASTEXITCODE.
 $PSDefaultParameterValues['*:ErrorAction'] = 'Stop'
 $pkg = Join-Path (Split-Path $PSScriptRoot -Parent) 'dist\vigil-agent-linux-x86_64.tar.gz'

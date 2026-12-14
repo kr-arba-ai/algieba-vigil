@@ -166,7 +166,7 @@ mod tests {
 
     #[test]
     fn alert_with_mitre() {
-        let r = run(r#"{"timestamp":"2026-12-11T13:20:00.123456+0000","flow_id":1234,"in_iface":"ens3","event_type":"alert","src_ip":"203.0.113.45","src_port":51515,"dest_ip":"10.10.0.128","dest_port":22,"proto":"TCP","app_proto":"ssh","alert":{"action":"allowed","gid":1,"signature_id":2001219,"rev":20,"signature":"ET SCAN Potential SSH Scan","category":"Attempted Information Leak","severity":2,"metadata":{"mitre_technique_id":["T1046"]}}}"#);
+        let r = run(r#"{"timestamp":"2026-12-11T13:20:00.123456+0000","flow_id":1234,"in_iface":"ens3","event_type":"alert","src_ip":"203.0.113.45","src_port":51515,"dest_ip":"198.51.100.128","dest_port":22,"proto":"TCP","app_proto":"ssh","alert":{"action":"allowed","gid":1,"signature_id":2001219,"rev":20,"signature":"ET SCAN Potential SSH Scan","category":"Attempted Information Leak","severity":2,"metadata":{"mitre_technique_id":["T1046"]}}}"#);
         assert_eq!(r.event.kind, EventKind::Alert);
         assert_eq!(r.event.action.as_deref(), Some("ids-alert"));
         assert_eq!(r.event.code.as_deref(), Some("2001219"));
@@ -182,11 +182,11 @@ mod tests {
 
     #[test]
     fn dns_http_and_garbage() {
-        let d = run(r#"{"timestamp":"2026-12-11T13:20:01.000000+0900","event_type":"dns","src_ip":"10.10.0.128","src_port":40000,"dest_ip":"8.8.8.8","dest_port":53,"proto":"UDP","dns":{"type":"query","rrname":"example.com"}}"#);
+        let d = run(r#"{"timestamp":"2026-12-11T13:20:01.000000+0900","event_type":"dns","src_ip":"198.51.100.128","src_port":40000,"dest_ip":"8.8.8.8","dest_port":53,"proto":"UDP","dns":{"type":"query","rrname":"example.com"}}"#);
         assert_eq!(d.event.action.as_deref(), Some("dns-query"));
         assert_eq!(d.dns.unwrap().question_name, "example.com");
         assert_eq!(d.timestamp.to_string(), "2026-12-11T04:20:01Z");
-        let h = run(r#"{"timestamp":"2026-12-11T13:20:02.000000+0000","event_type":"http","src_ip":"10.0.0.5","dest_ip":"10.10.0.128","proto":"TCP","http":{"hostname":"w1","url":"/login?x=1","http_method":"POST","status":401}}"#);
+        let h = run(r#"{"timestamp":"2026-12-11T13:20:02.000000+0000","event_type":"http","src_ip":"10.0.0.5","dest_ip":"198.51.100.128","proto":"TCP","http":{"hostname":"w1","url":"/login?x=1","http_method":"POST","status":401}}"#);
         assert_eq!(h.url.unwrap().full, "http://w1/login?x=1");
         assert_eq!(h.labels["http.status"], "401");
         let g = run("not json");

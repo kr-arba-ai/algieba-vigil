@@ -16,10 +16,10 @@
 //! - `VIGIL_RULES_DIR`: Aegis Sigma rule files (default `rules/sigma`)
 //! - `VIGIL_PLAYBOOKS_DIR`: SOAR playbook files (default `playbooks`)
 //! - `VIGIL_SOAR_PROTECT`: addresses playbooks never block, comma separated
-//!   (`192.168.1.10, 10.10.0.0/24`); loopback and the like always are
+//!   (`192.0.2.10, 198.51.100.0/24`); loopback and the like always are
 //! - `VIGIL_VULN_ONLINE=0`: no vulnerability lookups (OSV.dev, CISA KEV,
 //!   FIRST EPSS); only package names and versions are ever sent
-//! - `VIGIL_ADMIN_PASSWORD` (+ `VIGIL_ADMIN_USER`, default `arba`): creates
+//! - `VIGIL_ADMIN_PASSWORD` (+ `VIGIL_ADMIN_USER`, default `admin`): creates
 //!   the first admin when there are no accounts yet
 //! - `VIGIL_COOKIE_SECURE=1`: mark the session cookie `Secure` (HTTPS only)
 

@@ -192,8 +192,8 @@ footer{padding:28px 0 48px;color:var(--fnt);font-size:13px}
         <g>
           <rect x="140" y="160" width="230" height="84" rx="12" fill="#F5B544" fill-opacity=".14" stroke="#F5B544" stroke-width="2"/>
           <text x="255" y="190" text-anchor="middle" font-size="15" font-weight="700">명령 대기열</text>
-          <text x="255" y="210" text-anchor="middle" opacity=".75">block_ip 10.10.0.144</text>
-          <text x="255" y="227" text-anchor="middle" opacity=".75">대상: arba-w1</text>
+          <text x="255" y="210" text-anchor="middle" opacity=".75">block_ip 198.51.100.144</text>
+          <text x="255" y="227" text-anchor="middle" opacity=".75">대상: web-01</text>
         </g>
         <path d="M255 246 L255 300 L292 300" fill="none" stroke="#F5B544" stroke-width="2" marker-end="url(#arg)"/>
         <text x="265" y="276" opacity=".8">하트비트 응답에 실어 보냄</text>
@@ -208,7 +208,7 @@ footer{padding:28px 0 48px;color:var(--fnt);font-size:13px}
         <g>
           <rect x="644" y="270" width="230" height="74" rx="10" fill="none" stroke="currentColor" stroke-opacity=".3"/>
           <text x="759" y="298" text-anchor="middle" font-size="14" font-weight="600">이벤트 이력</text>
-          <text x="759" y="318" text-anchor="middle" opacity=".65">"차단 완료 · arba-w1"</text>
+          <text x="759" y="318" text-anchor="middle" opacity=".65">"차단 완료 · web-01"</text>
           <text x="759" y="333" text-anchor="middle" opacity=".65">승인자 · 시각 · 되돌리기</text>
         </g>
         <text x="20" y="384" opacity=".55">Suricata 같은 네트워크 센서에서 본 공격도 같은 길을 탑니다. 룰 이름만 다릅니다.</text>
@@ -299,7 +299,7 @@ footer{padding:28px 0 48px;color:var(--fnt);font-size:13px}
   <h2>SOAR: 사람이 승인하고, 에이전트가 실행</h2>
   <p class="sub">플레이북은 대응을 "제안"만 합니다. 차단처럼 되돌리기 어려운 일은 분석가가 승인해야 실행됩니다. 이벤트 상태 "승인 대기"는 이미 만들어 둔 상태값입니다.</p>
   <div class="steps">
-    <div class="step"><span class="who">플레이북</span><h4>1. 제안</h4><p>룰이 맞은 이벤트에 "10.10.0.144 차단(1시간)"을 붙임</p></div>
+    <div class="step"><span class="who">플레이북</span><h4>1. 제안</h4><p>룰이 맞은 이벤트에 "198.51.100.144 차단(1시간)"을 붙임</p></div>
     <div class="step gate"><span class="who">분석가</span><h4>2. 승인 대기</h4><p>대상·명령·기간을 보고 승인하거나 거절</p></div>
     <div class="step"><span class="who">서버</span><h4>3. 명령 대기열</h4><p>대상 호스트의 에이전트 앞으로 명령 저장</p></div>
     <div class="step"><span class="who">에이전트</span><h4>4. 실행</h4><p>허용 목록에 있는 명령만 실행, 결과 보고</p></div>
@@ -309,8 +309,8 @@ footer{padding:28px 0 48px;color:var(--fnt);font-size:13px}
     <div class="card approve" aria-live="polite">
       <div class="mockhead"><b>승인 요청 · EVT-0005</b><span class="pill" id="apState">승인 대기</span></div>
       <div class="row"><span>제안</span><span>플레이북 "SSH 무차별 대입 대응"</span></div>
-      <div class="row"><span>명령</span><span class="mono">block_ip 10.10.0.144</span></div>
-      <div class="row"><span>대상 호스트</span><span>arba-w1</span></div>
+      <div class="row"><span>명령</span><span class="mono">block_ip 198.51.100.144</span></div>
+      <div class="row"><span>대상 호스트</span><span>web-01</span></div>
       <div class="row"><span>기간</span><span>1시간 후 자동 해제</span></div>
       <div class="row"><span>근거</span><span>로그인 실패 37회 / 1분, AI 판정 "악성"</span></div>
       <div class="btns">
@@ -341,7 +341,7 @@ footer{padding:28px 0 48px;color:var(--fnt);font-size:13px}
       <marker id="ar3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#F5B544"/></marker></defs>
       <g font-size="13" fill="currentColor" font-family="IBM Plex Sans KR, sans-serif">
         <rect x="60" y="14" width="160" height="40" rx="8" fill="none" stroke="currentColor" stroke-opacity=".35"/>
-        <text x="140" y="39" text-anchor="middle" font-weight="600">에이전트 (arba-w1)</text>
+        <text x="140" y="39" text-anchor="middle" font-weight="600">에이전트 (web-01)</text>
         <rect x="680" y="14" width="160" height="40" rx="8" fill="none" stroke="currentColor" stroke-opacity=".35"/>
         <text x="760" y="39" text-anchor="middle" font-weight="600">vigil-server</text>
         <line x1="140" y1="56" x2="140" y2="280" stroke="currentColor" stroke-opacity=".25" stroke-dasharray="4 4"/>
@@ -355,7 +355,7 @@ footer{padding:28px 0 48px;color:var(--fnt);font-size:13px}
         <line x1="142" y1="190" x2="756" y2="190" stroke="currentColor" stroke-opacity=".6" marker-end="url(#ar2)"/>
         <text x="450" y="182" text-anchor="middle">POST /heartbeat</text>
         <line x1="758" y1="222" x2="144" y2="222" stroke="#F5B544" stroke-width="2" marker-end="url(#ar3)"/>
-        <text x="450" y="214" text-anchor="middle" font-weight="600">응답: block_ip 10.10.0.144 (1시간)</text>
+        <text x="450" y="214" text-anchor="middle" font-weight="600">응답: block_ip 198.51.100.144 (1시간)</text>
         <line x1="142" y1="262" x2="756" y2="262" stroke="currentColor" stroke-opacity=".6" marker-end="url(#ar2)"/>
         <text x="450" y="254" text-anchor="middle">POST /commands/결과 (성공·실패·출력)</text>
       </g>
@@ -397,12 +397,12 @@ footer{padding:28px 0 48px;color:var(--fnt);font-size:13px}
 <script>
 {
 const samples = [
-  { raw: "Dec 12 01:12:40 arba-w1 sudo: scanner : TTY=pts/0 ; PWD=/home/scanner ; USER=root ; COMMAND=/bin/bash",
+  { raw: "Dec 12 01:12:40 web-01 sudo: scanner : TTY=pts/0 ; PWD=/home/scanner ; USER=root ; COMMAND=/bin/bash",
     f: { "event.action": "sudo-command", "process.command_line": "/bin/bash", "user.name": "scanner" } },
-  { raw: "Dec 12 01:13:02 arba-w1 sudo: ansible : PWD=/home/ansible ; USER=root ; COMMAND=/bin/sh",
+  { raw: "Dec 12 01:13:02 web-01 sudo: ansible : PWD=/home/ansible ; USER=root ; COMMAND=/bin/sh",
     f: { "event.action": "sudo-command", "process.command_line": "/bin/sh", "user.name": "ansible" } },
-  { raw: "Dec 12 01:14:55 arba-w1 sudo: arba : TTY=pts/1 ; PWD=/home/arba ; USER=root ; COMMAND=/usr/bin/apt update",
-    f: { "event.action": "sudo-command", "process.command_line": "/usr/bin/apt update", "user.name": "arba" } },
+  { raw: "Dec 12 01:14:55 web-01 sudo: admin : TTY=pts/1 ; PWD=/home/admin ; USER=root ; COMMAND=/usr/bin/apt update",
+    f: { "event.action": "sudo-command", "process.command_line": "/usr/bin/apt update", "user.name": "admin" } },
 ];
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const raw = document.getElementById("raw"), checks = document.getElementById("checks"), verdict = document.getElementById("verdict");
@@ -456,12 +456,12 @@ const okB = document.getElementById("apOk"), noB = document.getElementById("apNo
 const t = () => { const d = new Date(); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
 okB.addEventListener("click", () => {
   apState.textContent = "실행 완료";
-  apLog.innerHTML = `${t()} 승인 (arba)<br>${t()} arba-w1에 명령 전달 (다음 하트비트)<br>${t()} 차단 완료 · 1시간 후 자동 해제 예정`;
+  apLog.innerHTML = `${t()} 승인 (admin)<br>${t()} web-01에 명령 전달 (다음 하트비트)<br>${t()} 차단 완료 · 1시간 후 자동 해제 예정`;
   okB.disabled = noB.disabled = true;
 });
 noB.addEventListener("click", () => {
   apState.textContent = "거절됨";
-  apLog.textContent = `${t()} 거절 (arba) · 명령은 보내지 않음, 이력에 남음`;
+  apLog.textContent = `${t()} 거절 (admin) · 명령은 보내지 않음, 이력에 남음`;
   okB.disabled = noB.disabled = true;
 });
 document.getElementById("apReset").addEventListener("click", () => {

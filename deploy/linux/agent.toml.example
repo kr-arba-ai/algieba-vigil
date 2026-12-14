@@ -3,7 +3,7 @@
 state_dir = "/var/lib/vigil-agent"
 
 [server]
-url = "http://192.168.1.50:7514"
+url = "http://192.0.2.50:7514"
 insecure_dev = true             # 운영에서는 https + mTLS, 이 줄 삭제
 
 [batch]
@@ -19,7 +19,7 @@ retry_secs = 10
 # 확인: sudo nft list table inet vigil  /  모두 풀기: sudo nft delete table inet vigil
 [response]
 enabled = false
-# never_block = ["192.168.1.50", "10.0.0.0/8"]   # 서버 주소는 자동으로 제외
+# never_block = ["192.0.2.50", "10.0.0.0/8"]   # 서버 주소는 자동으로 제외
 # max_block_secs = 86400
 
 # 취약점: 6시간마다 설치 패키지 목록(dpkg, 소스 패키지 이름·버전)을 서버로 보냅니다.

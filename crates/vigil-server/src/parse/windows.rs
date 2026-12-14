@@ -130,20 +130,20 @@ mod tests {
     const HEAD: &str = "<Event xmlns='http://schemas.microsoft.com/win/2004/08/events/event'><System><Provider Name='Microsoft-Windows-Security-Auditing' Guid='{54849625-5478-4994-a5ba-3e3b0328c30d}'/>";
 
     fn system(id: &str) -> String {
-        format!("{HEAD}<EventID>{id}</EventID><Version>0</Version><Level>0</Level><TimeCreated SystemTime='2026-12-11T13:20:00.1234567Z'/><EventRecordID>9876</EventRecordID><Correlation/><Execution ProcessID='4' ThreadID='8'/><Channel>Security</Channel><Computer>ARBA-PC</Computer><Security/></System>")
+        format!("{HEAD}<EventID>{id}</EventID><Version>0</Version><Level>0</Level><TimeCreated SystemTime='2026-12-11T13:20:00.1234567Z'/><EventRecordID>9876</EventRecordID><Correlation/><Execution ProcessID='4' ThreadID='8'/><Channel>Security</Channel><Computer>WIN-01</Computer><Security/></System>")
     }
 
     #[test]
     fn logon_failed_network() {
-        let r = run(&format!("{}<EventData><Data Name='SubjectUserSid'>S-1-0-0</Data><Data Name='TargetUserName'>fakeuser</Data><Data Name='TargetDomainName'>ARBA-PC</Data><Data Name='Status'>0xc000006d</Data><Data Name='LogonType'>3</Data><Data Name='WorkstationName'>ARBA-PC</Data><Data Name='IpAddress'>192.168.1.77</Data><Data Name='IpPort'>0</Data></EventData></Event>", system("4625")));
+        let r = run(&format!("{}<EventData><Data Name='SubjectUserSid'>S-1-0-0</Data><Data Name='TargetUserName'>fakeuser</Data><Data Name='TargetDomainName'>WIN-01</Data><Data Name='Status'>0xc000006d</Data><Data Name='LogonType'>3</Data><Data Name='WorkstationName'>WIN-01</Data><Data Name='IpAddress'>192.0.2.77</Data><Data Name='IpPort'>0</Data></EventData></Event>", system("4625")));
         assert_eq!(r.event.action.as_deref(), Some("logon-failed"));
         assert_eq!(r.event.code.as_deref(), Some("4625"));
-        assert_eq!(r.host.name, "ARBA-PC");
+        assert_eq!(r.host.name, "WIN-01");
         assert_eq!(r.timestamp.to_string(), "2026-12-11T13:20:00.1234567Z");
         let u = r.user.unwrap();
-        assert_eq!((u.name.as_str(), u.domain.as_deref()), ("fakeuser", Some("ARBA-PC")));
+        assert_eq!((u.name.as_str(), u.domain.as_deref()), ("fakeuser", Some("WIN-01")));
         let src = r.source.unwrap();
-        assert_eq!(src.ip.unwrap().to_string(), "192.168.1.77");
+        assert_eq!(src.ip.unwrap().to_string(), "192.0.2.77");
         assert_eq!(src.port, None, "port 0 means unknown");
         assert_eq!(r.labels["winlog.logon_type"], "3");
         assert_eq!(r.labels["winlog.record_id"], "9876");
@@ -151,7 +151,7 @@ mod tests {
 
     #[test]
     fn process_created_and_escapes() {
-        let r = run(&format!("{}<EventData><Data Name='SubjectUserName'>arba</Data><Data Name='NewProcessId'>0x1a2b</Data><Data Name='NewProcessName'>C:\\Windows\\System32\\cmd.exe</Data><Data Name='ProcessId'>0x10</Data><Data Name='CommandLine'>cmd /c echo a &amp;&amp; echo &lt;b&gt;</Data><Data Name='ParentProcessName'>C:\\Windows\\explorer.exe</Data></EventData></Event>", system("4688")));
+        let r = run(&format!("{}<EventData><Data Name='SubjectUserName'>admin</Data><Data Name='NewProcessId'>0x1a2b</Data><Data Name='NewProcessName'>C:\\Windows\\System32\\cmd.exe</Data><Data Name='ProcessId'>0x10</Data><Data Name='CommandLine'>cmd /c echo a &amp;&amp; echo &lt;b&gt;</Data><Data Name='ParentProcessName'>C:\\Windows\\explorer.exe</Data></EventData></Event>", system("4688")));
         assert_eq!(r.event.action.as_deref(), Some("process-created"));
         let p = r.process.unwrap();
         assert_eq!(p.pid, Some(0x1a2b));

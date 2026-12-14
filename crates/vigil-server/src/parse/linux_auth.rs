@@ -139,7 +139,7 @@ fn logon(rec: &mut LogRecord, success: bool, user: &str, ip: IpAddr, port: Optio
     }
 }
 
-/// `  ubuntu : TTY=pts/0 ; PWD=/home/ubuntu ; USER=root ; COMMAND=/usr/bin/id`
+/// `  deploy : TTY=pts/0 ; PWD=/home/deploy ; USER=root ; COMMAND=/usr/bin/id`
 fn sudo(rec: &mut LogRecord, msg: &str) {
     let Some((user, rest)) = msg.split_once(" : ") else { return };
     let Some((_, command)) = rest.split_once("COMMAND=") else { return };
@@ -179,20 +179,20 @@ mod tests {
 
     #[test]
     fn failed_password_invalid_user_rfc3339() {
-        let r = run("2026-12-11T09:44:17.196300+00:00 arba-w1 sshd[953420]: Failed password for invalid user admin from 203.0.113.45 port 51234 ssh2");
+        let r = run("2026-12-11T09:44:17.196300+00:00 web-01 sshd[953420]: Failed password for invalid user admin from 203.0.113.45 port 51234 ssh2");
         assert_eq!(r.event.action.as_deref(), Some("logon-failed"));
         assert_eq!(r.user.as_ref().unwrap().name, "admin");
         assert_eq!(ip(&r), "203.0.113.45");
         assert_eq!(r.source.as_ref().unwrap().port, Some(51234));
         assert_eq!(r.labels["ssh.method"], "password");
-        assert_eq!(r.host.name, "arba-w1");
+        assert_eq!(r.host.name, "web-01");
         assert_eq!(r.process.as_ref().unwrap().pid, Some(953420));
         assert_eq!(r.timestamp.to_string(), "2026-12-11T09:44:17.1963Z");
     }
 
     #[test]
     fn accepted_publickey_with_bom() {
-        let r = run("\u{feff}2026-12-11T09:49:05.824792+00:00 arba-w1 sshd[954711]: Accepted publickey for ubuntu from 192.168.1.50 port 61737 ssh2: ED25519 SHA256:abc");
+        let r = run("\u{feff}2026-12-11T09:49:05.824792+00:00 web-01 sshd[954711]: Accepted publickey for deploy from 192.0.2.50 port 61737 ssh2: ED25519 SHA256:abc");
         assert_eq!(r.event.action.as_deref(), Some("logon-success"));
         assert_eq!(r.event.outcome, Some(Outcome::Success));
         assert_eq!(r.labels["ssh.method"], "publickey");
@@ -201,22 +201,22 @@ mod tests {
 
     #[test]
     fn invalid_user_and_connection_closed() {
-        let a = run("Dec 11 09:48:17 arba-w1 sshd[1]: Invalid user nosuchuser from 127.0.0.1 port 40000");
+        let a = run("Dec 11 09:48:17 web-01 sshd[1]: Invalid user nosuchuser from 127.0.0.1 port 40000");
         assert_eq!(a.event.action.as_deref(), Some("logon-failed"));
         assert_eq!(a.timestamp, Timestamp::from_second(1_800_000_000).unwrap(), "classic time keeps collected_at");
-        let b = run("Dec  1 09:48:17 arba-w1 sshd[1]: Connection closed by invalid user nosuchuser 127.0.0.1 port 40000 [preauth]");
+        let b = run("Dec  1 09:48:17 web-01 sshd[1]: Connection closed by invalid user nosuchuser 127.0.0.1 port 40000 [preauth]");
         assert_eq!(b.user.as_ref().unwrap().name, "nosuchuser");
         assert_eq!(ip(&b), "127.0.0.1");
         assert_eq!(b.source.as_ref().unwrap().port, Some(40000));
-        let c = run("Dec 11 09:48:17 h sshd[1]: Connection closed by authenticating user ubuntu ::1 port 5 [preauth]");
+        let c = run("Dec 11 09:48:17 h sshd[1]: Connection closed by authenticating user deploy ::1 port 5 [preauth]");
         assert_eq!(ip(&c), "::1");
     }
 
     #[test]
     fn sudo_command() {
-        let r = run("2026-12-11T09:49:06.790802+00:00 arba-w1 sudo:   ubuntu : PWD=/home/ubuntu ; USER=root ; COMMAND=/usr/bin/tail -n 15 /var/log/auth.log");
+        let r = run("2026-12-11T09:49:06.790802+00:00 web-01 sudo:   deploy : PWD=/home/deploy ; USER=root ; COMMAND=/usr/bin/tail -n 15 /var/log/auth.log");
         assert_eq!(r.event.action.as_deref(), Some("sudo-command"));
-        assert_eq!(r.user.as_ref().unwrap().name, "ubuntu");
+        assert_eq!(r.user.as_ref().unwrap().name, "deploy");
         assert_eq!(r.labels["process.command_line"], "/usr/bin/tail -n 15 /var/log/auth.log");
         assert_eq!(r.labels["sudo.target_user"], "root");
     }
@@ -227,7 +227,7 @@ mod tests {
         assert!(r.event.action.is_none());
         assert_eq!(r.host.name, "agent-host");
         assert_eq!(r.event.original.as_deref(), Some("garbage without structure"));
-        let s = run("2026-12-11T09:44:17.199177+00:00 arba-w1 (systemd): pam_unix(systemd-user:session): session opened");
+        let s = run("2026-12-11T09:44:17.199177+00:00 web-01 (systemd): pam_unix(systemd-user:session): session opened");
         assert_eq!(s.process.unwrap().name.as_deref(), Some("(systemd)"));
     }
 }

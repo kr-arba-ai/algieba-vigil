@@ -428,7 +428,7 @@ pub async fn audit_log(State(state): State<AppState>, Extension(me): Extension<C
 }
 
 /// First start: with no accounts, creates an admin from `VIGIL_ADMIN_USER`
-/// (default `arba`) and `VIGIL_ADMIN_PASSWORD`. Does nothing once any
+/// (default `admin`) and `VIGIL_ADMIN_PASSWORD`. Does nothing once any
 /// account exists, so the variables can stay in `.env`.
 pub async fn bootstrap(store: &Store) -> anyhow::Result<()> {
     if store.user_count().await? > 0 {
@@ -441,7 +441,7 @@ pub async fn bootstrap(store: &Store) -> anyhow::Result<()> {
     if pw.chars().count() < MIN_PASSWORD_LEN {
         anyhow::bail!("VIGIL_ADMIN_PASSWORD must be at least {MIN_PASSWORD_LEN} characters");
     }
-    let login = normalize_login(&std::env::var("VIGIL_ADMIN_USER").unwrap_or_else(|_| "arba".into()));
+    let login = normalize_login(&std::env::var("VIGIL_ADMIN_USER").unwrap_or_else(|_| "admin".into()));
     check_login(&login).map_err(|(_, m)| anyhow::anyhow!("VIGIL_ADMIN_USER: {m}"))?;
     let hash = tokio::task::spawn_blocking(move || hash_password(&pw)).await??;
     store.create_user(&NewUser { login: &login, display_name: &login, password_hash: &hash, role: Role::Admin }).await?;

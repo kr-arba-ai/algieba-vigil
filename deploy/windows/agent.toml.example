@@ -4,7 +4,7 @@
 state_dir = 'C:\ProgramData\Vigil\state'
 
 [server]
-url = "http://192.168.1.50:7514"
+url = "http://192.0.2.50:7514"
 insecure_dev = true             # 운영에서는 https + mTLS, 이 줄 삭제
 
 [batch]

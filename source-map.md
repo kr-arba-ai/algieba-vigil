@@ -1,6 +1,6 @@
 # source-map — Algieba Vigil
 
-최종 확인: 2026-12-13 · 측정 기준: git 추적 파일 213개, 약 20685줄 (Cargo.lock, web/package-lock.json 제외)
+최종 확인: 2026-12-14 · 측정 기준: git 추적 파일 215개, 약 20685줄 (Cargo.lock, web/package-lock.json 제외)
 읽지 않는 경로: `target/`, `Cargo.lock`, `web/node_modules/`, `web/dist/`, `web/package-lock.json`
 
 ## 디렉터리
@@ -22,13 +22,15 @@
 | `playbooks/` | SOAR 플레이북 YAML(파일 하나에 하나): `when.rules` → `action: block_ip` + `duration`, 항상 승인 필요 |
 | `crates/vigil-vuln/` | 취약점: OSV 조회, CISA KEV·EPSS, CVSS 계산, 알림 ↔ 취약점 연결 규칙 |
 | `deploy/build-agent.ps1` | 이 PC에서 Linux 에이전트 크로스 빌드(zigbuild, glibc 2.31) → `dist/vigil-agent-linux-x86_64.tar.gz` |
-| `deploy/install-agent.ps1` | 패키지를 `user@host`로 scp 후 설치·재시작 (설정 파일 유지) |
+| `deploy/install-agent.ps1` | 패키지를 `user@host`(인자 없으면 `.env`의 `VIGIL_AGENT_SSH`)로 scp 후 설치·재시작 (설정 파일 유지) |
+| `deploy/load-env.ps1` | `Import-VigilEnv`: 루트 `.env`를 환경 변수로 읽음. 배포 스크립트 공용 |
 | `deploy/storage/` | 저장소 호스트용 `docker-compose.yml`(PostgreSQL 17, ClickHouse 25.8), `.env.example` |
-| `deploy/storage-tunnel.ps1` | 예비용 PC → 저장소 SSH 터널 (15432→5432, 18123→8123). 지금은 보안 그룹 `vigil-storage`로 직접 연결 |
+| `deploy/storage-tunnel.ps1` | 예비용 PC → 저장소 SSH 터널 (15432→5432, 18123→8123). 지금은 방화벽에서 서버 PC만 허용해 직접 연결. 대상은 인자 또는 `.env`의 `VIGIL_STORAGE_SSH` |
 | `deploy/dev-server.ps1` | 저장소 루트 `.env`(git 제외)를 읽어 서버 실행 |
+| `.env.example` | 루트 `.env` 키 목록과 예시 값(문서용 IP). 랩 실제 주소는 `.env`에만 |
 | `deploy/reset-password.py` | 로그인 못 할 때 계정 비밀번호 직접 재설정 (`.env`의 PG, 숨김 입력, argon2id, 세션 삭제, 감사 `password_reset`/`cli`) |
 | `deploy/windows/agent.toml.example` | Windows 호스트용 에이전트 설정 예시 (Security 채널, 이벤트 ID 목록) |
-| `deploy/windows/install-agent.ps1` | 관리자 PowerShell: 빌드(-Build) → Program Files 복사 → ProgramData 설정(최초만) → 서비스 `VigilAgent` 등록·시작, 업그레이드 겸용 |
+| `deploy/windows/install-agent.ps1` | 관리자 PowerShell: 빌드(-Build) → Program Files 복사 → ProgramData 설정(최초만) → 서비스 `VigilAgent` 등록·시작, 업그레이드 겸용. 서버 주소는 `-Server` 또는 `.env`의 `VIGIL_AGENT_SERVER` |
 | `deploy/windows/uninstall-agent.ps1` | 서비스·바이너리 제거 (`-Purge`면 ProgramData까지) |
 | `deploy/linux/suricata/configure.sh` | Ubuntu suricata 패키지를 센서로 설정 (HOME_NET, af-packet+BPF, eve 축소, ET Open 룰, 재시작). 원본은 `suricata.yaml.dist` |
 | `deploy/linux/` | 호스트에서 실행되는 설치 파일: `install.sh`, `vigil-agent.service`(systemd), `agent.toml.example` |
@@ -243,7 +245,7 @@
 | 웹 화면 | `web/src/router.tsx` → `web/src/pages/*`; 개발은 `cd web; npm run dev` (5173 → 7514 프록시) |
 | 로그인·권한 | `vigil-server/src/auth.rs`, `vigil-store/src/auth.rs`, `web/src/components/AuthGate.tsx`, 화면은 `web/src/pages/AccountSettings.tsx` |
 | 화면용 API 추가 | `vigil-server/src/view.rs` → `web/src/api/client.ts`, `types.ts`, `queries.ts` |
-| 에이전트 배포 (Linux) | `deploy/build-agent.ps1` → `deploy/install-agent.ps1 ubuntu@<host>` |
+| 에이전트 배포 (Linux) | `deploy/build-agent.ps1` → `deploy/install-agent.ps1 user@<host>` |
 | Suricata 센서 설정 | `deploy/linux/suricata/configure.sh <iface> <home_net>` (대상 호스트에서 sudo) |
 | 에이전트 배포 (Windows) | `deploy/windows/install-agent.ps1 -Build` (관리자) |
 | 기술 결정 확인 | `docs/TECH_STACK.md` |

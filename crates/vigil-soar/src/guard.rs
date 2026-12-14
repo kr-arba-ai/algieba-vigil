@@ -58,7 +58,7 @@ pub struct Guard {
 
 impl Guard {
     /// `list` is comma separated (`VIGIL_SOAR_PROTECT`), e.g.
-    /// `192.168.1.10, 10.10.0.0/24`.
+    /// `192.0.2.10, 198.51.100.0/24`.
     pub fn from_list(list: &str) -> Result<Self, String> {
         let protected = list.split(',').filter(|s| !s.trim().is_empty()).map(Cidr::parse).collect::<Result<_, _>>()?;
         Ok(Self { protected })
@@ -105,16 +105,16 @@ mod tests {
 
     #[test]
     fn protects_lists_and_special_addresses() {
-        let g = Guard::from_list("192.168.1.10, 10.10.0.0/24 ,fd00::/8").unwrap();
-        assert!(g.check("192.168.1.10".parse().unwrap()).is_err());
-        assert!(g.check("192.168.1.11".parse().unwrap()).is_ok());
-        assert!(g.check("10.10.0.148".parse().unwrap()).is_err());
+        let g = Guard::from_list("192.0.2.10, 198.51.100.0/24 ,fd00::/8").unwrap();
+        assert!(g.check("192.0.2.10".parse().unwrap()).is_err());
+        assert!(g.check("192.0.2.11".parse().unwrap()).is_ok());
+        assert!(g.check("198.51.100.148".parse().unwrap()).is_err());
         assert!(g.check("10.10.1.1".parse().unwrap()).is_ok());
         assert!(g.check("fd12::1".parse().unwrap()).is_err());
         assert!(g.check("127.0.0.1".parse().unwrap()).is_err());
         assert!(g.check("::ffff:127.0.0.1".parse().unwrap()).is_err());
         assert!(g.check("0.0.0.0".parse().unwrap()).is_err());
-        assert_eq!(g.protected(), ["192.168.1.10", "10.10.0.0/24", "fd00::/8"]);
+        assert_eq!(g.protected(), ["192.0.2.10", "198.51.100.0/24", "fd00::/8"]);
         assert!(Guard::from_list("10.0.0.0/33").is_err());
         assert!(Guard::from_list("nope").is_err());
         assert!(Guard::from_list("").unwrap().check("8.8.8.8".parse().unwrap()).is_ok());

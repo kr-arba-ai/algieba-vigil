@@ -95,12 +95,12 @@ pub(crate) mod tests {
     fn proposes_blocks_and_explains_skips() {
         let pb = parse("id: b\ntitle: 차단\nwhen:\n  rules: [r]\naction:\n  type: block_ip\n  duration: 1h\n", "b.yml").unwrap();
         let set = PlaybookSet { playbooks: vec![pb], ..Default::default() };
-        let guard = Guard::from_list("192.168.1.10").unwrap();
+        let guard = Guard::from_list("192.0.2.10").unwrap();
 
-        let d = propose(&set, &guard, &with_source(alert("r", RuleLevel::High), "10.10.0.148"));
+        let d = propose(&set, &guard, &with_source(alert("r", RuleLevel::High), "198.51.100.148"));
         assert!(matches!(&d[..], [Decision::Propose { action: ResponseAction::BlockIp { duration_secs: 3600, .. }, .. }]));
 
-        let d = propose(&set, &guard, &with_source(alert("r", RuleLevel::High), "192.168.1.10"));
+        let d = propose(&set, &guard, &with_source(alert("r", RuleLevel::High), "192.0.2.10"));
         assert!(matches!(&d[..], [Decision::Skip { reason, .. }] if reason.contains("보호 목록")));
 
         let d = propose(&set, &guard, &alert("r", RuleLevel::High));

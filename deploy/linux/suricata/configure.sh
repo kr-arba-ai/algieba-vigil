@@ -4,7 +4,7 @@
 # suricata.yaml.dist), so running it again gives the same result.
 #
 #   sudo ./configure.sh <interface> <home_net>
-#   sudo ./configure.sh ens3 10.10.0.128/32
+#   sudo ./configure.sh ens3 198.51.100.128/32
 #
 # - HOME_NET: the hosts this sensor protects. Using only this host's own
 #   address makes other lab VMs "external", so ET rules written for

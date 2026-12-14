@@ -162,8 +162,8 @@ mod tests {
             client: reqwest::Client::new(),
             url: String::new(),
             agent_id: AgentId::new(),
-            keep: vec![Cidr::parse("192.168.1.0/24").unwrap()],
-            server_ips: vec!["10.10.0.5".parse().unwrap()],
+            keep: vec![Cidr::parse("192.0.2.0/24").unwrap()],
+            server_ips: vec!["198.51.100.5".parse().unwrap()],
             max_block_secs: 3600,
         }
     }
@@ -177,7 +177,7 @@ mod tests {
             event_id: None,
             playbook_run: None,
             requested_at: now,
-            approved_by: Some("arba".into()),
+            approved_by: Some("admin".into()),
             expires_at: now.checked_add(jiff::SignedDuration::from_secs(expires_in)).unwrap(),
         }
     }
@@ -187,15 +187,15 @@ mod tests {
         let r = responder();
         let now = Timestamp::now();
         let block = |ip: &str, secs| ResponseAction::BlockIp { ip: ip.parse().unwrap(), duration_secs: secs };
-        assert!(r.allowed(&cmd(&r, block("10.10.0.148", 3600), 60), now).is_ok());
-        assert!(r.allowed(&cmd(&r, block("10.10.0.148", 3600), -1), now).unwrap_err().contains("만료"));
-        assert!(r.allowed(&cmd(&r, block("10.10.0.148", 7200), 60), now).is_err());
+        assert!(r.allowed(&cmd(&r, block("198.51.100.148", 3600), 60), now).is_ok());
+        assert!(r.allowed(&cmd(&r, block("198.51.100.148", 3600), -1), now).unwrap_err().contains("만료"));
+        assert!(r.allowed(&cmd(&r, block("198.51.100.148", 7200), 60), now).is_err());
         assert!(r.allowed(&cmd(&r, block("127.0.0.1", 60), 60), now).is_err());
-        assert!(r.allowed(&cmd(&r, block("10.10.0.5", 60), 60), now).unwrap_err().contains("서버"));
-        assert!(r.allowed(&cmd(&r, block("192.168.1.10", 60), 60), now).unwrap_err().contains("never_block"));
+        assert!(r.allowed(&cmd(&r, block("198.51.100.5", 60), 60), now).unwrap_err().contains("서버"));
+        assert!(r.allowed(&cmd(&r, block("192.0.2.10", 60), 60), now).unwrap_err().contains("never_block"));
         assert!(r.allowed(&cmd(&r, ResponseAction::IsolateHost, 60), now).is_err());
-        assert!(r.allowed(&cmd(&r, ResponseAction::UnblockIp { ip: "10.10.0.148".parse().unwrap() }, 60), now).is_ok());
-        let mut other = cmd(&r, block("10.10.0.148", 60), 60);
+        assert!(r.allowed(&cmd(&r, ResponseAction::UnblockIp { ip: "198.51.100.148".parse().unwrap() }, 60), now).is_ok());
+        let mut other = cmd(&r, block("198.51.100.148", 60), 60);
         other.agent_id = AgentId::new();
         assert!(r.allowed(&other, now).is_err());
     }

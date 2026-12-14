@@ -1,7 +1,9 @@
 # Installs or upgrades vigil-agent as the Windows service "VigilAgent" on
 # this machine. Run in an elevated (Administrator) PowerShell.
 #
-#   .\deploy\windows\install-agent.ps1 [-Server http://192.168.1.50:7514] [-Build]
+#   .\deploy\windows\install-agent.ps1 [-Server http://<server-ip>:7514] [-Build]
+#
+# Without -Server the address comes from VIGIL_AGENT_SERVER in the repo's .env.
 #
 # - Binary:  C:\Program Files\Vigil\vigil-agent.exe (replaced on upgrade)
 # - Config:  C:\ProgramData\Vigil\agent.toml (created from the example once,
@@ -11,10 +13,16 @@
 # ProgramData\Vigil is limited to SYSTEM and Administrators because the
 # config will hold the mTLS client key.
 param(
-    [string]$Server = "http://192.168.1.50:7514",
+    [string]$Server,
     [switch]$Build
 )
 $ErrorActionPreference = "Stop"
+if (-not $Server) {
+    . (Join-Path (Split-Path -Parent $PSScriptRoot) "load-env.ps1")
+    Import-VigilEnv
+    $Server = $env:VIGIL_AGENT_SERVER
+}
+if (-not $Server) { throw "give -Server http://<server-ip>:7514 or set VIGIL_AGENT_SERVER in .env" }
 
 $principal = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
 if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {

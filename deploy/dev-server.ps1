@@ -7,14 +7,8 @@
 # Usage: .\deploy\dev-server.ps1
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
-$envFile = Join-Path $root ".env"
-if (-not (Test-Path $envFile)) { throw "$envFile not found" }
-
-foreach ($line in Get-Content $envFile) {
-    if ($line -match '^\s*([A-Z_][A-Z0-9_]*)\s*=\s*(.*)$') {
-        Set-Item -Path "env:$($Matches[1])" -Value $Matches[2]
-    }
-}
+. (Join-Path $PSScriptRoot "load-env.ps1")
+Import-VigilEnv -Required
 
 Push-Location $root
 try {

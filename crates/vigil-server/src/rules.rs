@@ -289,7 +289,7 @@ mod tests {
     fn win(id: &str, data: &str) -> String {
         format!(
             "<Event><System><Provider Name='Microsoft-Windows-Security-Auditing'/><EventID>{id}</EventID>\
-             <TimeCreated SystemTime='2026-12-11T13:20:00Z'/><Channel>Security</Channel><Computer>ARBA-PC</Computer></System>\
+             <TimeCreated SystemTime='2026-12-11T13:20:00Z'/><Channel>Security</Channel><Computer>WIN-01</Computer></System>\
              <EventData>{data}</EventData></Event>"
         )
     }
@@ -306,8 +306,8 @@ mod tests {
         assert_eq!(linux("2026-12-11T09:50:00+00:00 w1 useradd[812]: new user: name=backdoor, UID=1001, GID=1001, home=/home/backdoor, shell=/bin/bash"), ["aegis-lnx-user-added"]);
         assert_eq!(linux("2026-12-11T09:50:00+00:00 w1 usermod[813]: add 'backdoor' to group 'sudo'"), ["aegis-lnx-admin-group-add"]);
 
-        assert_eq!(windows("1102", "<Data Name='SubjectUserName'>arba</Data>"), ["aegis-win-security-log-cleared"]);
-        let ps = "<Data Name='SubjectUserName'>arba</Data><Data Name='NewProcessName'>C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe</Data>\
+        assert_eq!(windows("1102", "<Data Name='SubjectUserName'>admin</Data>"), ["aegis-win-security-log-cleared"]);
+        let ps = "<Data Name='SubjectUserName'>admin</Data><Data Name='NewProcessName'>C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe</Data>\
                   <Data Name='ParentProcessName'>C:\\Windows\\explorer.exe</Data><Data Name='CommandLine'>powershell.exe -nop -enc SQBFAFgA</Data>";
         assert_eq!(windows("4688", ps), ["aegis-win-encoded-powershell"]);
         let who = "<Data Name='NewProcessName'>C:\\Windows\\System32\\whoami.exe</Data><Data Name='CommandLine'>whoami /all</Data>";

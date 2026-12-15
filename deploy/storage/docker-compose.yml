@@ -41,6 +41,9 @@ services:
     volumes:
       - ch-data:/var/lib/clickhouse
       - ch-logs:/var/log/clickhouse-server
+      # Small-host tuning: see clickhouse/low-memory.xml
+      - ./clickhouse/low-memory.xml:/etc/clickhouse-server/config.d/low-memory.xml:ro
+      - ./clickhouse/low-memory-profile.xml:/etc/clickhouse-server/users.d/low-memory-profile.xml:ro
     ulimits:
       nofile:
         soft: 262144

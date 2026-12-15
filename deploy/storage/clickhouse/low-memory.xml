@@ -1,0 +1,44 @@
+<!--
+  Small-host tuning for the demo storage box (about 4 GiB RAM, 1 vCPU).
+
+  Why: with stock settings ClickHouse's own diagnostic tables grew faster
+  than the vigil data. memory_profiler_step (4 MiB) wrote ~460M rows into
+  system.trace_log in four days, and merging the very wide system.metric_log
+  took ~2.5 GiB of tracked memory. Together they hit the server limit
+  (0.9 x RAM = 3.44 GiB) and log INSERTs failed with MEMORY_LIMIT_EXCEEDED.
+-->
+<clickhouse>
+    <logger>
+        <level>warning</level>
+    </logger>
+
+    <!-- Diagnostic system tables not needed for the demo. -->
+    <trace_log remove="1"/>
+    <text_log remove="1"/>
+    <metric_log remove="1"/>
+    <asynchronous_metric_log remove="1"/>
+    <processors_profile_log remove="1"/>
+    <latency_log remove="1"/>
+
+    <!-- Keep the useful ones short-lived. -->
+    <query_log replace="1">
+        <database>system</database>
+        <table>query_log</table>
+        <engine>ENGINE = MergeTree PARTITION BY event_date ORDER BY event_time TTL event_date + INTERVAL 3 DAY</engine>
+        <flush_interval_milliseconds>7500</flush_interval_milliseconds>
+    </query_log>
+    <part_log replace="1">
+        <database>system</database>
+        <table>part_log</table>
+        <engine>ENGINE = MergeTree PARTITION BY event_date ORDER BY event_time TTL event_date + INTERVAL 3 DAY</engine>
+        <flush_interval_milliseconds>7500</flush_interval_milliseconds>
+    </part_log>
+
+    <!-- Smaller caches; stop scheduling new merges past 25% of RAM so
+         INSERTs keep headroom. (background_pool_size stays default: lowering
+         it below 20 slots conflicts with merge_tree mutation settings.) -->
+    <mark_cache_size>268435456</mark_cache_size>
+    <index_mark_cache_size>67108864</index_mark_cache_size>
+    <uncompressed_cache_size>134217728</uncompressed_cache_size>
+    <merges_mutations_memory_usage_to_ram_ratio>0.25</merges_mutations_memory_usage_to_ram_ratio>
+</clickhouse>

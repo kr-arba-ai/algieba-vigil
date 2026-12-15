@@ -1,6 +1,6 @@
 # source-map — Algieba Vigil
 
-최종 확인: 2026-12-14 · 측정 기준: git 추적 파일 215개, 약 20685줄 (Cargo.lock, web/package-lock.json 제외)
+최종 확인: 2026-12-15 · 측정 기준: git 추적 파일 217개, 약 20740줄 (Cargo.lock, web/package-lock.json 제외)
 읽지 않는 경로: `target/`, `Cargo.lock`, `web/node_modules/`, `web/dist/`, `web/package-lock.json`
 
 ## 디렉터리
@@ -24,7 +24,7 @@
 | `deploy/build-agent.ps1` | 이 PC에서 Linux 에이전트 크로스 빌드(zigbuild, glibc 2.31) → `dist/vigil-agent-linux-x86_64.tar.gz` |
 | `deploy/install-agent.ps1` | 패키지를 `user@host`(인자 없으면 `.env`의 `VIGIL_AGENT_SSH`)로 scp 후 설치·재시작 (설정 파일 유지) |
 | `deploy/load-env.ps1` | `Import-VigilEnv`: 루트 `.env`를 환경 변수로 읽음. 배포 스크립트 공용 |
-| `deploy/storage/` | 저장소 호스트용 `docker-compose.yml`(PostgreSQL 17, ClickHouse 25.8), `.env.example` |
+| `deploy/storage/` | 저장소 호스트용 `docker-compose.yml`(PostgreSQL 17, ClickHouse 25.8), `.env.example`, `clickhouse/low-memory*.xml`(4 GiB 호스트용: 진단 시스템 로그·프로파일러 끔, 캐시·병합 메모리 축소) |
 | `deploy/storage-tunnel.ps1` | 예비용 PC → 저장소 SSH 터널 (15432→5432, 18123→8123). 지금은 방화벽에서 서버 PC만 허용해 직접 연결. 대상은 인자 또는 `.env`의 `VIGIL_STORAGE_SSH` |
 | `deploy/dev-server.ps1` | 저장소 루트 `.env`(git 제외)를 읽어 서버 실행 |
 | `.env.example` | 루트 `.env` 키 목록과 예시 값(문서용 IP). 랩 실제 주소는 `.env`에만 |

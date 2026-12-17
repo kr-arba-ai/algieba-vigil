@@ -311,7 +311,7 @@ Windows 쪽은 4625 로그온 실패 반복, 인코딩된 PowerShell 실행, 관
 
 ## 화면
 
-> 스크린샷은 `docs/screenshots/`에 추가할 예정입니다.
+> 스크린샷은 로컬 Docker 저장소에 데모 로그(문서 예시용 IP 대역 `192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24`)를 넣어 찍은 화면입니다. AI 분석은 꺼 둔 상태입니다.
 
 | 화면 | 설명 |
 |---|---|
@@ -321,13 +321,21 @@ Windows 쪽은 4625 로그온 실패 반복, 인코딩된 PowerShell 실행, 관
 | SOAR | 승인 대기, 차단 중, 처리 기록, 플레이북·보호 주소 |
 | 취약점 | 호스트별 CVE, KEV·CVSS·EPSS, 이벤트 연결 |
 
-<!--
-스크린샷 추가 예:
-![보안 개요](docs/screenshots/overview.png)
-![이벤트 상세 · AI 분석](docs/screenshots/event-ai.png)
-![Aegis 룰 테스트](docs/screenshots/aegis-test.png)
-![SOAR 승인](docs/screenshots/soar.png)
--->
+**보안 개요**
+
+<img src="docs/screenshots/overview.png" alt="처리할 일 상위 목록, 에이전트 수집 상태, SOAR 승인 대기를 보여 주는 보안 개요" width="900">
+
+**이벤트 상세**
+
+<img src="docs/screenshots/event-detail.png" alt="SSH 무차별 대입 후 로그인 성공으로 묶인 이벤트 상세: 요약, 관련 엔티티, 위험도 구성, 대응 조치 승인 대기" width="900">
+
+**SOAR 승인·실행**
+
+<img src="docs/screenshots/soar.png" alt="플레이북이 제안한 IP 1시간 차단 두 건이 승인을 기다리는 SOAR 화면" width="900">
+
+**Aegis 룰**
+
+<img src="docs/screenshots/aegis-rules.png" alt="내장 임계치 룰과 Sigma 룰 목록, 7일 알림 수와 켜기 스위치" width="900">
 
 ## 로드맵
 
